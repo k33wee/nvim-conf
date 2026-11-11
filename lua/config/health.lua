@@ -1,0 +1,35 @@
+local M = {}
+
+function M.check()
+  vim.health.start 'Local integrations'
+  if vim.fn.has 'nvim-0.11' == 1 then
+    vim.health.ok 'Neovim supports the configured LSP and process APIs'
+  else
+    vim.health.error 'Neovim 0.11 or newer is required'
+  end
+  local available, err = require('config.opencode.pi').available()
+  if available then
+    vim.health.ok 'Pi executable found (native RPC; no terminal or tmux required)'
+  else
+    vim.health.warn(err, { 'Install Pi or set vim.g.pi_command to an argv list.' })
+  end
+  for command, feature in pairs {
+    deno = 'Markdown browser preview (:Lazy build peek.nvim after installing Deno)',
+    ollama = 'local Ollama prompts',
+    go = 'automatic Go debugger (Delve) installation',
+    lazygit = 'LazyGit',
+    magick = 'inline images (ImageMagick)',
+  } do
+    if vim.fn.executable(command) == 1 or (command == 'magick' and vim.fn.executable 'convert' == 1) then
+      vim.health.ok(command .. ': available for ' .. feature)
+    else
+      vim.health.info(command .. ': not installed; optional feature unavailable: ' .. feature)
+    end
+  end
+  if vim.fn.has 'nvim-0.12' == 0 or type(jit) ~= 'table' then
+    vim.health.info 'Graphical color picker disabled: its current release requires Neovim 0.12+ with LuaJIT.'
+  end
+  vim.health.info 'Upstream plugin health checks are not overridden. Use :checkhealth for their diagnostics.'
+end
+
+return M

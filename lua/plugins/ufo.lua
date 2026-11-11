@@ -18,8 +18,11 @@ return {
       },
     },
     opts = {
-      -- Use LSP as main provider, treesitter + indent as fallback
-      provider_selector = function(bufnr, filetype, buftype) return { 'lsp', 'indent' } end,
+      -- Use LSP with indent fallback, but leave scratch/terminal buffers alone.
+      provider_selector = function(_, _, buftype)
+        if buftype ~= '' then return '' end
+        return { 'lsp', 'indent' }
+      end,
       -- Automatically close import/comment folds on buffer open
       close_fold_kinds_for_ft = {
         default = { 'imports', 'comment' },
@@ -29,6 +32,7 @@ return {
         local newVirtText = {}
         local suffix = ('  %d lines'):format(endLnum - lnum)
         local sufWidth = vim.fn.strdisplaywidth(suffix)
+        if width <= sufWidth then return { { truncate(suffix, math.max(0, width)), 'MoreMsg' } } end
         local targetWidth = width - sufWidth
         local curWidth = 0
         for _, chunk in ipairs(virtText) do

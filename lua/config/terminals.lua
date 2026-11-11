@@ -2,6 +2,19 @@ local M = {}
 
 local managed_toggle_terms = {}
 
+local function preserve_last_window(term)
+  local win = term.window
+  if not win or not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= term.bufnr then return end
+  local normal_windows = 0
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(vim.api.nvim_win_get_tabpage(win))) do
+    if vim.api.nvim_win_get_config(candidate).relative == '' then normal_windows = normal_windows + 1 end
+  end
+  if normal_windows == 1 then
+    vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
+    term.window = nil
+  end
+end
+
 local function compact_managed_terms()
   local kept = {}
   for _, term in ipairs(managed_toggle_terms) do
@@ -14,8 +27,6 @@ end
 local function schedule_compact_managed_terms() vim.schedule(compact_managed_terms) end
 
 function M.setup()
-  local opencode = require 'config.opencode'
-
   vim.keymap.set('n', '<leader>tt', function()
     local ok = pcall(require, 'toggleterm.terminal')
     if not ok then
@@ -23,9 +34,8 @@ function M.setup()
       return
     end
 
-    opencode.hide_terminal_if_visible()
-
-    local terms = compact_managed_terms()
+    local tab = vim.api.nvim_get_current_tabpage()
+    local terms = vim.tbl_filter(function(term) return term._config_tabpage == tab end, compact_managed_terms())
     if #terms == 0 then return end
 
     local has_visible = false
@@ -39,8 +49,10 @@ function M.setup()
     if has_visible then
       for _, term in ipairs(terms) do
         if term.bufnr and vim.api.nvim_buf_is_valid(term.bufnr) then
-          local win = vim.fn.bufwinid(term.bufnr)
-          if win ~= -1 then vim.api.nvim_win_close(win, true) end
+          if vim.fn.bufwinid(term.bufnr) ~= -1 then
+            preserve_last_window(term)
+            term:close()
+          end
         end
       end
       schedule_compact_managed_terms()
@@ -59,16 +71,28 @@ function M.setup()
       return
     end
 
-    opencode.hide_terminal_if_visible()
-
     local Terminal = terminal_mod.Terminal
     local new_term = Terminal:new {
       direction = 'horizontal',
       hidden = true,
       on_open = function() vim.cmd 'startinsert!' end,
       on_close = schedule_compact_managed_terms,
-      on_exit = schedule_compact_managed_terms,
+      on_exit = function(term)
+        -- ToggleTerm otherwise closes twice after shutdown, stealing focus from
+        -- whatever was opened next. Clean up once and preserve unrelated focus.
+        term.close_on_exit = false
+        vim.schedule(function()
+          local focus = vim.api.nvim_get_current_win()
+          if term.bufnr and vim.api.nvim_buf_is_valid(term.bufnr) then
+            preserve_last_window(term)
+            term:shutdown()
+          end
+          if vim.api.nvim_win_is_valid(focus) then vim.api.nvim_set_current_win(focus) end
+          compact_managed_terms()
+        end)
+      end,
     }
+    new_term._config_tabpage = vim.api.nvim_get_current_tabpage()
     table.insert(managed_toggle_terms, new_term)
     new_term:toggle()
   end, { desc = 'Open new horizontal terminal' })
@@ -80,21 +104,23 @@ function M.setup()
       vim.notify('Current buffer is not a terminal', vim.log.levels.WARN)
       return
     end
+    for _, term in ipairs(compact_managed_terms()) do
+      if term.bufnr == buf then
+        preserve_last_window(term)
+        term:shutdown()
+        schedule_compact_managed_terms()
+        return
+      end
+    end
     vim.api.nvim_buf_delete(buf, { force = true })
     schedule_compact_managed_terms()
   end, { desc = 'Kill current terminal buffer' })
 
   vim.keymap.set('n', '<leader>tK', function()
-    local ok, terminal_mod = pcall(require, 'toggleterm.terminal')
-    if not ok then
-      vim.notify('ToggleTerm not found. Run :Lazy to check installation.', vim.log.levels.WARN)
-      return
-    end
-
-    local Terminal = terminal_mod.Terminal
     local terms = compact_managed_terms()
     for _, term in ipairs(terms) do
-      if term.bufnr and vim.api.nvim_buf_is_valid(term.bufnr) then vim.api.nvim_buf_delete(term.bufnr, { force = true }) end
+      preserve_last_window(term)
+      term:shutdown()
     end
     schedule_compact_managed_terms()
   end, { desc = 'Kill all managed terminals' })

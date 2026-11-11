@@ -16,7 +16,18 @@ return {
       'saghen/blink.cmp',
     },
     config = function()
-      vim.lsp.log.set_level 'error' -- Only log actual errors, not warnings/info
+      vim.lsp.log.set_level 'error'
+      local highlight_group = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = true })
+      vim.api.nvim_create_autocmd('LspDetach', {
+        group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
+        callback = function(event)
+          for _, remaining in ipairs(vim.lsp.get_clients { bufnr = event.buf }) do
+            if remaining.id ~= event.data.client_id and remaining:supports_method('textDocument/documentHighlight', event.buf) then return end
+          end
+          vim.api.nvim_buf_call(event.buf, vim.lsp.buf.clear_references)
+          vim.api.nvim_clear_autocmds { group = highlight_group, buffer = event.buf }
+        end,
+      })
       vim.api.nvim_create_autocmd('LspAttach', {
         group = vim.api.nvim_create_augroup('kickstart-lsp-attach', { clear = true }),
         callback = function(event)
@@ -30,31 +41,29 @@ return {
           map('grD', vim.lsp.buf.declaration, '[G]oto [D]eclaration')
 
           local client = vim.lsp.get_client_by_id(event.data.client_id)
-          if client and client:supports_method('textDocument/documentHighlight', event.buf) then
-            local highlight_augroup = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = false })
+          if
+            client
+            and client:supports_method('textDocument/documentHighlight', event.buf)
+            and #vim.api.nvim_get_autocmds { group = highlight_group, buffer = event.buf } == 0
+          then
             vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
               buffer = event.buf,
-              group = highlight_augroup,
+              group = highlight_group,
               callback = vim.lsp.buf.document_highlight,
             })
-
             vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
               buffer = event.buf,
-              group = highlight_augroup,
+              group = highlight_group,
               callback = vim.lsp.buf.clear_references,
-            })
-
-            vim.api.nvim_create_autocmd('LspDetach', {
-              group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
-              callback = function(event2)
-                vim.lsp.buf.clear_references()
-                vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buffer = event2.buf }
-              end,
             })
           end
 
           if client and client:supports_method('textDocument/inlayHint', event.buf) then
-            map('<leader>th', function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf }) end, '[T]oggle Inlay [H]ints')
+            map(
+              '<leader>th',
+              function() vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf }, { bufnr = event.buf }) end,
+              '[T]oggle Inlay [H]ints'
+            )
           end
         end,
       })
@@ -106,6 +115,7 @@ return {
       end
 
       vim.lsp.config('lua_ls', {
+        capabilities = capabilities,
         on_init = function(client)
           if client.workspace_folders then
             local path = client.workspace_folders[1].name

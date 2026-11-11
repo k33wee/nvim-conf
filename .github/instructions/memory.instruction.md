@@ -19,7 +19,7 @@ applyTo: "**"
 - Key requirements: Improve search picker UX by preserving previous query
 - Repo structure: `init.lua` is a thin entrypoint; `lua/config/*.lua` contains runtime wiring; `lua/plugins/*.lua` contains lazy.nvim plugin specs auto-imported by `lua/config/lazy.lua`
 - Repo-specific subsystem: custom OpenCode integration lives under `lua/config/opencode/`
-- Verification/tooling: CI only checks `stylua --check .`; no repo-local test/lint/typecheck script was found
+- Verification/tooling: `stylua --check .` and `nvim --headless -u NONE -l tests/run.lua` run in CI. Optional installed-plugin integration: `nvim --headless -u ./init.lua -l tests/integration.lua`.
 
 ## Coding Patterns
 
@@ -82,12 +82,12 @@ applyTo: "**"
 
 - `init.lua` is intentionally small: it sets startup-critical globals, then loads modules in this order: `config.options` -> `config.keymaps` -> `config.opencode` -> `config.terminals` -> `config.autocmds` -> `config.lazy`.
 - `lua/config/*.lua` is the hand-written runtime wiring. `lua/plugins/*.lua` is only lazy.nvim plugin specs; they are auto-imported by `lua/config/lazy.lua` via `{ import = 'plugins' }`.
-- The custom Pi CLI integration is still housed under the legacy `lua/config/opencode/` module path (`init.lua`, `terminal.lua`, `external.lua`, `commit.lua`, `pi.lua`, `util.lua`). If a change affects `<leader>cP`, `<leader>cp`, or `<leader>cm`, start there.
+- The custom Pi integration retains the legacy `lua/config/opencode/` import path (`init.lua`, `chat.lua`, `rpc.lua`, `commit.lua`, `pi.lua`, `util.lua`). Pi now uses JSONL RPC pipes and native Neovim buffers; the old `terminal.lua` and `external.lua` launchers were removed.
 
 ## Verification and developer commands
 
-- Formatting is enforced with StyLua only. CI runs `stylua --check .`, and the repo style is defined in `.stylua.toml` (2 spaces, 160 columns, `AutoPreferSingle`, `call_parentheses = "None"`).
-- There is no repo-local test runner, lint script, or typecheck script beyond Neovim/plugin tooling; do not invent `npm`, `make test`, or similar workflows here.
+- CI runs `stylua --check .` and the headless regression suite on Neovim 0.11.5 and stable. Style: `.stylua.toml` (2 spaces, 160 columns, `AutoPreferSingle`, `call_parentheses = "None"`).
+- Run `nvim --headless -u NONE -l tests/run.lua` (requires Python 3; no plugins/network/credentials). `PI_TEST_REAL=1` also exercises the installed Pi CLI's offline RPC handshake. Do not invent npm or make workflows.
 - `:ConformInfo` is the built-in way to inspect formatter resolution.
 - If Markdown preview is broken, `peek.nvim` expects Deno and its own code explicitly tells users to run `:Lazy build peek.nvim` after installing Deno.
 
@@ -101,10 +101,11 @@ applyTo: "**"
 ## Repo-specific behavior worth preserving
 
 - Telescope `<leader>s*` pickers intentionally preserve the previous prompt text through `with_persistent_prompt()` in `lua/plugins/telescope.lua`; avoid removing that stateful wrapper by accident.
-- The internal Pi terminal and generic ToggleTerm terminals are managed separately. `lua/config/terminals.lua` hides the Pi terminal before opening managed terminals and tracks only the terminals it created.
-- Internal Pi uses `pi --model openrouter/free --thinking minimal` in a right-side terminal split.
-- External Pi uses `pi --model openrouter/free --thinking minimal`, requires both `pi` and `tmux`, opens Terminal.app through `osascript` on macOS, and on non-macOS uses either `vim.g.pi_external_terminal` (or legacy `vim.g.opencode_external_terminal`), the current terminal environment, or a built-in fallback list.
-- `<leader>cm` generates commit messages from `git diff --staged` via `pi --print --model openrouter/free --thinking minimal` and copies the result to both the unnamed and system clipboard registers.
+- Pi chat uses one RPC child per working directory, a transcript, and a multiline scratch composer. `<leader>cP` toggles the transcript; `<leader>cp` composes; visual variants include unsaved selected text. Ctrl-S sends; Escape then q cancels while preserving the draft.
+- Pi defaults remain `openrouter/free` / `minimal`, configurable with `vim.g.pi_command`, `vim.g.pi_model`, and `vim.g.pi_thinking`. No terminal launcher or tmux dependency remains. See README for commands and RPC limitations.
+- Generic ToggleTerm shells are independent of Pi; toggling is tab-local and killing all affects only managed shells.
+- `<leader>cm` passes staged diff text over stdin to isolated Pi print mode (no tools, extensions, MCP or project context), retaining subject and body. It always preserves the unnamed register result if the system clipboard fails.
+- Local health checks live in `lua/config/health.lua`; upstream Mason/Blink health modules are no longer shadowed.
 
 ## Notes
 

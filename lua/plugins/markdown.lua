@@ -13,8 +13,12 @@ return {
   },
   {
     'toppair/peek.nvim',
-    build = function() vim.system({ 'deno', 'task', 'build:fast' }, { cwd = vim.fn.stdpath 'data' .. '/lazy/peek.nvim' }):wait() end,
-    event = 'VeryLazy',
+    build = function(plugin)
+      if vim.fn.executable 'deno' ~= 1 then error 'peek.nvim requires Deno. Install it, then run :Lazy build peek.nvim' end
+      local result = vim.system({ 'deno', 'task', 'build:fast' }, { cwd = plugin.dir, text = true, timeout = 120000 }):wait()
+      if result.code ~= 0 then error(result.stderr or 'Failed to build peek.nvim') end
+    end,
+    cmd = { 'PeekOpen', 'PeekClose' },
     keys = {
       {
         '<leader>mp',
@@ -27,25 +31,11 @@ return {
         desc = '[M]arkdown preview close',
       },
     },
-    config = function()
+    config = function(plugin)
       local function ensure_peek_assets()
-        local plugin_dir = vim.fn.stdpath 'data' .. '/lazy/peek.nvim'
-        local bundle_path = plugin_dir .. '/public/main.bundle.js'
-
-        if vim.uv.fs_stat(bundle_path) then return true end
-        if vim.fn.executable 'deno' ~= 1 then
-          vim.notify('peek.nvim requires Deno to build its preview assets.', vim.log.levels.ERROR)
-          return false
-        end
-
-        vim.notify('Building peek.nvim preview assets...', vim.log.levels.INFO)
-        local result = vim.system({ 'deno', 'task', 'build:fast' }, { cwd = plugin_dir, text = true }):wait()
-        if result.code ~= 0 then
-          vim.notify(result.stderr ~= '' and result.stderr or 'Failed to build peek.nvim assets.', vim.log.levels.ERROR)
-          return false
-        end
-
-        return vim.uv.fs_stat(bundle_path) ~= nil
+        if vim.fn.executable 'deno' == 1 and vim.uv.fs_stat(plugin.dir .. '/public/main.bundle.js') then return true end
+        vim.notify('peek.nvim needs Deno and preview assets. Install Deno, then run :Lazy build peek.nvim.', vim.log.levels.ERROR)
+        return false
       end
 
       local ok, peek = pcall(require, 'peek')

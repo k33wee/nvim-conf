@@ -14,6 +14,96 @@ A starting point for Neovim that is:
 > This fork now keeps most startup config in `lua/config/*.lua`, with `init.lua`
 > acting as a small entrypoint.
 
+## Local integrations
+
+This configuration requires Neovim 0.11+. Plugin versions remain pinned in
+`lazy-lock.json`; use `:Lazy` to manage them.
+
+### Pi (native Neovim UI)
+
+Install [Pi](https://pi.dev) and configure its provider credentials normally.
+The integration uses `pi --mode rpc` over pipes, **not** terminal buffers,
+external terminal launchers, tmux, or Termux. Ordinary shell terminals are separate.
+The legacy Lua module name `config.opencode` is retained for existing config imports.
+
+| Shortcut / command | Action |
+| --- | --- |
+| `<leader>cp` / `:Pi [text]` | Open a multiline prompt editor |
+| `<leader>cP` / `:PiToggle` | Show/hide the transcript without disconnecting |
+| Visual `<leader>cp` or `<leader>cP` | Prefill the prompt with file/range and selected text, including unsaved edits |
+| `<leader>cm` | Generate a conventional commit subject **and body** from staged changes; copy to clipboard and unnamed register |
+| `:PiAbort` / transcript `<C-c>` | Clear the queue, recover queued text as a draft, and abort |
+| `:PiNew` | Ask Pi to start a fresh session |
+| `:PiModel` | Choose an available provider/model |
+| `:PiStop` | Stop this project's owned Pi process |
+
+In the transcript, `i` or Enter opens the composer; `q` hides the panel.
+In the composer, **Ctrl-S sends**; Escape then `q` cancels and keeps the draft.
+Wait for `[Connected]` before sending. Rejected prompts are kept as drafts;
+timeouts do not automatically resend a potentially accepted request.
+
+Each working directory has its own subprocess. Hiding the panel keeps the session
+alive; reconnecting within the same Neovim instance reuses Pi's saved session path.
+Pi owns session storage, project trust, tools, extensions, and permission decisions.
+Extension select/confirm/input/editor dialogs are forwarded to Neovim; cancelling
+never grants approval. TUI-only custom widgets and built-in TUI commands such as
+`/login` are not available over RPC; use standalone Pi for those.
+Owned Pi/Ollama processes are shut down on editor exit; unrelated processes
+are never killed. The old `pi_external_terminal` / `opencode_external_terminal`
+settings are no longer used.
+
+Optional overrides, set before opening Pi:
+
+```lua
+vim.g.pi_command = { 'pi' } -- argv list; also accepts an executable path
+vim.g.pi_model = 'openrouter/free'
+vim.g.pi_thinking = 'minimal'
+```
+
+Inline completion still uses OpenRouter, separately from Pi chat. It checks
+`OPENROUTER_API_KEY`, then Pi's `auth.json` (honoring `PI_CODING_AGENT_DIR`).
+Literal and environment-referenced keys work; shell-command keys are deliberately
+not executed. Automatic ghost text is disabled in scratch buffers, `.env` / `.env.*`,
+`.pem`, and `.key` files. Other enabled buffers send completion context to
+OpenRouter; this is not a general secret-detection guarantee.
+
+### Other workflows
+
+- `<leader>tn`: new shell; `<leader>tt`: toggle this tab's managed shells.
+  `<leader>tk` kills the current terminal; `<leader>tK` kills all managed shells.
+- Ollama prompt shortcuts remain unchanged. `:OllamaServeStop` stops only a server
+  started by this Neovim instance, not an existing system service.
+- Browser Markdown preview requires Deno. Run `:Lazy build peek.nvim` to build or
+  repair preview assets; opening a preview never triggers a blocking build.
+- Go debugging remains available; automatic Delve installation requires Go.
+- The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
+  it stays disabled on older supported editors rather than failing during startup.
+- `:checkhealth config` checks local integrations. Upstream plugin health checks
+  are no longer replaced or silenced by copied implementations.
+
+### Validation
+
+Run deterministic regressions with Neovim and Python 3, without installing plugins
+or using credentials/network access:
+
+```sh
+nvim --headless -u NONE -l tests/run.lua
+stylua --check .
+```
+
+Optional local checks:
+
+```sh
+# Also test the installed Pi CLI's offline RPC handshake (no model requests).
+PI_TEST_REAL=1 nvim --headless -u NONE -l tests/run.lua
+# Exercise the real installed plugins and shell lifecycle with a fake Pi peer.
+nvim --headless -u ./init.lua -l tests/integration.lua
+```
+
+CI checks formatting and regressions on Neovim 0.11.5 and stable. The tests cover
+JSONL fragmentation, Unicode, response ordering, failure/timeout cleanup, drafts,
+extension dialogs, session reconnects, commit output, and local plugin callbacks.
+
 ## Installation
 
 ### Install Neovim

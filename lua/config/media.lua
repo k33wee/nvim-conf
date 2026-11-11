@@ -3,16 +3,7 @@ local M = {}
 local function normalize_path(path)
   if not path or path == '' then return nil end
 
-  local expanded = vim.fn.expand(path)
-  if expanded == '' then return nil end
-
-  return vim.fs.normalize(vim.fn.fnamemodify(expanded, ':p'))
-end
-
-local function format_open_error(cmd, result)
-  if not cmd or not result or result.code == 0 then return nil end
-
-  return ('vim.ui.open: command %s (%d): %s'):format(result.code == 124 and 'timeout' or 'failed', result.code, vim.inspect(cmd.cmd))
+  return vim.fs.normalize(vim.fn.fnamemodify(path, ':p'), { expand_env = false })
 end
 
 function M.has_imagemagick() return vim.fn.executable 'magick' == 1 or vim.fn.executable 'convert' == 1 end
@@ -35,9 +26,11 @@ function M.open(path)
     return
   end
 
-  local cmd, err = vim.ui.open(target)
-  if not err then err = format_open_error(cmd, cmd and cmd:wait(1000) or nil) end
-  if err then vim.notify(err, vim.log.levels.ERROR) end
+  -- File URIs keep literal $, %, # and spaces intact. Never wait on a GUI app:
+  -- SystemObj:wait(timeout) can terminate it when that deadline expires.
+  local ok, result, err = pcall(vim.ui.open, vim.uri_from_fname(target))
+  if not ok then err = result end
+  if err then vim.notify(tostring(err), vim.log.levels.ERROR) end
 end
 
 function M.open_neotree_node(state)
