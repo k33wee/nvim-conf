@@ -60,12 +60,42 @@ vim.g.pi_model = 'openrouter/free'
 vim.g.pi_thinking = 'minimal'
 ```
 
-Inline completion still uses OpenRouter, separately from Pi chat. It checks
-`OPENROUTER_API_KEY`, then Pi's `auth.json` (honoring `PI_CODING_AGENT_DIR`).
-Literal and environment-referenced keys work; shell-command keys are deliberately
-not executed. Automatic ghost text is disabled in scratch buffers, `.env` / `.env.*`,
-`.pem`, and `.key` files. Other enabled buffers send completion context to
-OpenRouter; this is not a general secret-detection guarantee.
+### Pi inline completion
+
+Minuet ghost text uses **Pi with `zai/glm-5.3-flash` and `low` thinking**, matching
+the small-model Pi profile. Pi resolves its own credentials and model catalog,
+including `PI_CODING_AGENT_DIR`; Neovim no longer reads or copies API keys.
+This is independent of the chat/commit model and the separate local Ollama prompts.
+
+- **Tab** accepts the suggestion; Alt-L accepts one line; Alt-N requests/cycles
+  suggestions; Alt-P cycles backwards. Existing AI enable/disable/toggle shortcuts remain.
+- `:SelectInlineModel` offers GLM Flash / GLM Highspeed; alternatively use
+  `:SelectInlineModel provider/model` for another Pi model. Use built-in providers
+  or providers defined in Pi's `models.json`: extension-registered providers are
+  intentionally not loaded for background completions.
+- `:CheckInlineCompletionProvider` shows the selected profile and Pi availability.
+  To verify credentials, run `pi auth check --model zai/glm-5.3-flash --no-refresh`.
+- Each request is an asynchronous, isolated Pi print process: no tools, extensions,
+  MCP, project resources, or saved conversation. Context goes through stdin, not
+  command-line arguments. Background catalog refreshes are disabled, not model requests.
+- Minuet limits context to 8,000 characters, debounces typing for 500 ms, and makes
+  one suggestion per request with an eight-second deadline. Moving, editing,
+  leaving insert mode, or selecting another model cancels pending work; stale
+  results cannot overwrite a newer suggestion. A CLI process is started per request,
+  trading some startup latency for simple isolation and no persistent agent history.
+- Completion is blocked (including manual requests) in scratch, read-only, binary,
+  `.env` / `.env.*`, `.pem`, and `.key` buffers. Other enabled buffers send context
+  to the selected provider; this is not a general secret-detection guarantee.
+
+Optional defaults, set before Minuet loads:
+
+```lua
+vim.g.pi_completion_model = 'zai/glm-5.3-flash'
+vim.g.pi_completion_thinking = 'low'
+```
+
+Credentials configured through Pi work normally; there is no separate OpenRouter
+key requirement for completion anymore.
 
 ### Other workflows
 
@@ -98,11 +128,16 @@ Optional local checks:
 PI_TEST_REAL=1 nvim --headless -u NONE -l tests/run.lua
 # Exercise the real installed plugins and shell lifecycle with a fake Pi peer.
 nvim --headless -u ./init.lua -l tests/integration.lua
+# Verify automatic ghost text and the actual insert-mode Tab mapping (no network).
+nvim --headless -u ./init.lua "+lua dofile('tests/completion_ui.lua')"
+# Optional live GLM Flash request using synthetic context (may use provider quota).
+PI_TEST_COMPLETION=1 nvim --headless -u NONE -l tests/run.lua
 ```
 
 CI checks formatting and regressions on Neovim 0.11.5 and stable. The tests cover
 JSONL fragmentation, Unicode, response ordering, failure/timeout cleanup, drafts,
-extension dialogs, session reconnects, commit output, and local plugin callbacks.
+extension dialogs, session reconnects, commit output, completion cancellation,
+whitespace handling, private-buffer protection, and local plugin callbacks.
 
 ## Installation
 

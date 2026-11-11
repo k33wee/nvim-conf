@@ -32,6 +32,11 @@ def response(command, data=None, error=None):
 record({"argv": sys.argv[1:], "cwd": os.getcwd()})
 if "--print" in sys.argv:
     record({"stdin": sys.stdin.read()})
+    if mode in ("completion", "slow_completion"):
+        if mode == "slow_completion":
+            time.sleep(2)
+        sys.stdout.write(" b\n")
+        sys.exit(0)
     if mode == "failure":
         print("provider unavailable", file=sys.stderr)
         sys.exit(1)

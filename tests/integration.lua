@@ -26,7 +26,8 @@ local ok, failure = xpcall(function()
   assert(vim.fn.exists ':Pi' == 2)
   assert(vim.fn.exists ':PeekOpen' == 2)
   assert(vim.fn.exists ':CheckInlineCompletionProvider' == 2)
-  assert(require('minuet').config.provider == 'openai_compatible')
+  assert(require('minuet').config.provider == 'pi')
+  assert(require('minuet').config.provider_options.pi.model == 'zai/glm-5.3-flash')
   local function key(lhs) vim.fn.maparg(lhs, 'n', false, true).callback() end
   key '<leader>tn'
   local term_buf = vim.api.nvim_get_current_buf()
@@ -78,6 +79,23 @@ local ok, failure = xpcall(function()
   assert(not vim.api.nvim_buf_is_valid(composer))
   chat.stop(true)
   vim.wait(100)
+
+  -- Exercise the real Minuet backend with an isolated Pi subprocess.
+  vim.cmd 'stopinsert'
+  vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(true, false))
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'local function multiply(a, b)', '  return a *', 'end' })
+  vim.api.nvim_win_set_cursor(0, { 2, 11 })
+  vim.env.NVIM_PI_FIXTURE = 'completion'
+  local completion
+  require('minuet.backends.pi').complete(
+    { lines_before = 'local function multiply(a, b)\n  return a *', lines_after = '\nend', opts = {} },
+    function(items) completion = items end
+  )
+  assert(vim.wait(5000, function() return completion ~= nil end, 10))
+  assert(vim.deep_equal(completion, { ' b' }), vim.inspect(completion))
+  assert(#require('minuet.backends.common').current_jobs == 0)
+  vim.cmd 'SelectInlineModel zai/glm-5.3-highspeed'
+  assert(require('minuet').config.provider_options.pi.model == 'zai/glm-5.3-highspeed')
   assert(#errors == 0, table.concat(errors, '\n'))
 end, debug.traceback)
 vim.notify = original_notify
@@ -85,5 +103,5 @@ if not ok then
   print(failure)
   vim.cmd 'cquit 1'
 end
-print 'PASS installed-plugin integration (native chat, shell lifecycle, AI, Markdown, UI and debugger loading)'
+print 'PASS installed-plugin integration (Pi chat/completion, shell lifecycle, Markdown, UI and debugger loading)'
 vim.cmd 'qa!'

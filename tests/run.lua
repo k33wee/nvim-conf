@@ -33,6 +33,7 @@ local function test(name, fn)
   vim.notify = function(message) notifications[#notifications + 1] = message end
   vim.g.pi_command = { 'python3', root .. '/tests/fixtures/pi.py' }
   vim.g.pi_model, vim.g.pi_thinking = nil, nil
+  vim.g.pi_completion_model, vim.g.pi_completion_thinking = nil, nil
   vim.env.NVIM_PI_FIXTURE = 'normal'
   vim.env.NVIM_PI_SESSION_FILE = ''
   vim.env.NVIM_PI_LOG = tempdir() .. '/records.jsonl'
@@ -494,6 +495,7 @@ test('Empty staged diffs and failed or empty Pi replies never overwrite register
 end)
 
 dofile(root .. '/tests/plugins.lua')(test, eq, tempdir)
+dofile(root .. '/tests/completion.lua')(test, eq, tempdir, wait)
 
 if vim.env.PI_TEST_REAL == '1' then
   test('Installed Pi completes a real offline RPC handshake without credentials', function()

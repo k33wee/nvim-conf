@@ -205,46 +205,6 @@ return function(test, eq, tempdir)
     vim.api.nvim_del_augroup_by_name 'ollama-shutdown'
   end)
 
-  test('AI auth honors Pi config directory, environment precedence, and never executes key commands', function()
-    local dir = tempdir()
-    patch(vim.env, { PI_CODING_AGENT_DIR = dir, OPENROUTER_API_KEY = '', NVIM_FAKE_AUTH_KEY = 'test-env-key' }, function()
-      local spec = dofile 'lua/plugins/ai.lua'
-      local key = spec[1].opts().provider_options.openai_compatible.api_key
-      eq(key(), nil)
-      vim.fn.writefile({ '{bad json' }, dir .. '/auth.json')
-      eq(key(), nil)
-      vim.fn.writefile({ vim.json.encode { openrouter = { type = 'api_key', key = 'test-key' } } }, dir .. '/auth.json')
-      eq(key(), 'test-key')
-      vim.env.OPENROUTER_API_KEY = 'test-override'
-      eq(key(), 'test-override')
-      vim.env.OPENROUTER_API_KEY = ''
-      vim.fn.writefile({ vim.json.encode { openrouter = { key = 'NVIM_FAKE_AUTH_KEY' } } }, dir .. '/auth.json')
-      eq(key(), 'test-env-key')
-      vim.fn.writefile({ vim.json.encode { openrouter = { key = '!touch /tmp/do-not-execute' } } }, dir .. '/auth.json')
-      eq(key(), nil)
-    end)
-  end)
-
-  test('AI automatic ghost text stays off in secret files and scratch prompt buffers', function()
-    local spec = dofile 'lua/plugins/ai.lua'
-    patch(package.loaded, {
-      minuet = { setup = function() end },
-      ['minuet.virtualtext'] = { action = {} },
-      ['blink.cmp'] = {},
-    }, function()
-      spec[1].config(nil, spec[1].opts())
-      vim.api.nvim_buf_set_name(0, tempdir() .. '/.env.local')
-      vim.b.minuet_virtual_text_auto_trigger = true
-      vim.api.nvim_exec_autocmds('BufEnter', { buffer = 0 })
-      eq(vim.b.minuet_virtual_text_auto_trigger, false)
-      vim.bo.buftype = 'nofile'
-      vim.b.minuet_virtual_text_auto_trigger = true
-      vim.api.nvim_exec_autocmds('FileType', { buffer = 0 })
-      eq(vim.b.minuet_virtual_text_auto_trigger, false)
-    end)
-    vim.api.nvim_del_augroup_by_name 'minuet-private-buffers'
-  end)
-
   test('Debugger does not try to install Delve without Go, but retains Go setup when available', function()
     local options, go_setup
     local dap = { listeners = { after = { event_initialized = {} }, before = { event_terminated = {}, event_exited = {} } } }

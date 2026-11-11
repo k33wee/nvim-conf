@@ -102,7 +102,9 @@ applyTo: "**"
 
 - Telescope `<leader>s*` pickers intentionally preserve the previous prompt text through `with_persistent_prompt()` in `lua/plugins/telescope.lua`; avoid removing that stateful wrapper by accident.
 - Pi chat uses one RPC child per working directory, a transcript, and a multiline scratch composer. `<leader>cP` toggles the transcript; `<leader>cp` composes; visual variants include unsaved selected text. Ctrl-S sends; Escape then q cancels while preserving the draft.
-- Pi defaults remain `openrouter/free` / `minimal`, configurable with `vim.g.pi_command`, `vim.g.pi_model`, and `vim.g.pi_thinking`. No terminal launcher or tmux dependency remains. See README for commands and RPC limitations.
+- Pi chat/commit defaults remain `openrouter/free` / `minimal`, configurable with `vim.g.pi_command`, `vim.g.pi_model`, and `vim.g.pi_thinking`. No terminal launcher or tmux dependency remains. See README for commands and RPC limitations.
+- Inline completion uses the local Minuet provider `lua/minuet/backends/pi.lua`: isolated Pi print calls with `zai/glm-5.3-flash` / `low`, no tools/resources/sessions. Pi owns credentials; do not reintroduce direct auth.json reads or a separate HTTP bridge. Override with `vim.g.pi_completion_model` / `vim.g.pi_completion_thinking` or `:SelectInlineModel`.
+- Completion cancellation, whitespace and private-buffer protection have dedicated tests in `tests/completion.lua`. Optional actual ghost-text/Tab test: `nvim --headless -u ./init.lua "+lua dofile('tests/completion_ui.lua')"` (not `-l`, which exits before input-loop assertions). `PI_TEST_COMPLETION=1` runs a live synthetic model request and may use provider quota.
 - Generic ToggleTerm shells are independent of Pi; toggling is tab-local and killing all affects only managed shells.
 - `<leader>cm` passes staged diff text over stdin to isolated Pi print mode (no tools, extensions, MCP or project context), retaining subject and body. It always preserves the unnamed register result if the system clipboard fails.
 - Local health checks live in `lua/config/health.lua`; upstream Mason/Blink health modules are no longer shadowed.
