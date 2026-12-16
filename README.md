@@ -105,6 +105,11 @@ key requirement for completion anymore.
   started by this Neovim instance, not an existing system service.
 - Browser Markdown preview requires Deno. Run `:Lazy build peek.nvim` to build or
   repair preview assets; opening a preview never triggers a blocking build.
+- Images (inline in Markdown and when opening an image file) need a kitty
+  graphics terminal and ImageMagick. Homebrew's ImageMagick ships without a font
+  map, which makes any image containing text (SVG) fail with "unable to read
+  font"; run `scripts/imagemagick-fonts.sh` once after installing it.
+- `:checkhealth config` checks local integrations, including that font map.
 - Go debugging remains available; automatic Delve installation requires Go.
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
   it stays disabled on older supported editors rather than failing during startup.

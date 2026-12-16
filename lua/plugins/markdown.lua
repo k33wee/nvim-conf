@@ -3,8 +3,10 @@ return {
     'OXY2DEV/markview.nvim',
     ft = { 'markdown', 'quarto', 'rmd' },
     opts = {
+      -- `preview` is the in-buffer rendering (headings, lists, tables, links),
+      -- not a separate window. With it disabled markview loads but draws nothing.
       preview = {
-        enable = false,
+        enable = true,
       },
     },
 
