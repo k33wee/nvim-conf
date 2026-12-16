@@ -130,6 +130,10 @@ key requirement for completion anymore.
 - In Telescope pickers (find files, old files, …) a selected picture file is drawn
   in the preview window, centred, instead of "Binary cannot be previewed"
   (`config/telescope_media.lua`); other files are previewed as usual.
+- An image file opened in a window (from neo-tree, `:e`, …) is drawn in the
+  middle of it, without line numbers or indent guides around it
+  (`config/image_center.lua`); the window's settings return when you leave the
+  picture.
 - Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)

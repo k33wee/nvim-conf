@@ -38,6 +38,8 @@ return {
           '*.svg',
         },
       }
+      -- An image opened as a file is drawn in the middle of the window.
+      require('config.image_center').setup()
     end,
   },
 }
