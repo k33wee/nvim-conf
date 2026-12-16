@@ -25,23 +25,12 @@ return {
           end
           media.open_pdf(node:get_id())
         end,
-        -- Enter on a PDF opens it in the terminal viewer instead of an empty buffer.
-        -- (neo-tree does not let `commands` replace a built-in, hence the new name.)
-        open_or_pdf = function(state)
-          local node = state.tree and state.tree:get_node()
-          if node and node.type == 'file' and node.name:match '%.pdf$' then
-            media.open_pdf(node:get_id())
-            return
-          end
-          require('neo-tree.sources.filesystem.commands').open(state)
-        end,
       },
       window = {
         mappings = {
           ['<space>'] = 'none',
           ['O'] = 'open_with_system_app',
           ['P'] = 'open_pdf',
-          ['<cr>'] = 'open_or_pdf',
         },
       },
       filesystem = {
@@ -51,11 +40,27 @@ return {
             ['\\'] = 'close_window',
             ['O'] = 'open_with_system_app',
             ['P'] = 'open_pdf',
-            ['<cr>'] = 'open_or_pdf',
           },
         },
       },
     },
+    config = function(_, opts)
+      require('neo-tree').setup(opts)
+      -- Every "open" path (`<cr>`, `o`, `l`, double click, the command palette)
+      -- ends in this built-in, and neo-tree does not let `commands` replace a
+      -- built-in by name: patch it so a PDF goes to the terminal viewer.
+      local filesystem = require 'neo-tree.sources.filesystem.commands'
+      local open = filesystem.open
+      filesystem.open = function(state)
+        local node = state.tree and state.tree:get_node()
+        if node and node.type == 'file' and node.name:match '%.pdf$' then
+          media.open_pdf(node:get_id())
+          return
+        end
+        open(state)
+      end
+    end,
+
     init = function()
       vim.api.nvim_create_user_command('OpenWithSystemApp', function(opts) media.open(opts.args ~= '' and opts.args or nil) end, {
         nargs = '?',

@@ -25,6 +25,7 @@ require('config.keymaps').setup()
 require('config.opencode').setup()
 require('config.terminals').setup()
 require('config.markdown_html').setup()
+require('config.media').setup_pdf()
 require('config.autocmds').setup()
 require('config.lazy').setup()
 

@@ -33,6 +33,29 @@ function M.open(path)
   if err then vim.notify(tostring(err), vim.log.levels.ERROR) end
 end
 
+--- Route every PDF opened in nvim to the terminal viewer, whatever the entry
+--- point (Neo-tree, `:e`, `nvim file.pdf`, fuzzy finder): the buffer would only
+--- hold binary bytes. Set `g:pdf_open_in_terminal = 0` to keep raw buffers.
+function M.setup_pdf()
+  vim.api.nvim_create_autocmd('BufReadPre', {
+    pattern = '*.pdf',
+    group = vim.api.nvim_create_augroup('pdf-open-in-terminal', { clear = true }),
+    callback = function(args)
+      -- Lua treats 0 as true, so both `0` and `v:false` have to mean "off".
+      local setting = vim.g.pdf_open_in_terminal
+      if setting == 0 or setting == false or setting == 'no' then return end
+      vim.schedule(function()
+        if vim.api.nvim_buf_is_valid(args.buf) and vim.api.nvim_get_current_buf() == args.buf then
+          -- back to the buffer that was shown before, then drop the PDF bytes
+          pcall(vim.cmd, 'bprevious')
+          pcall(vim.api.nvim_buf_delete, args.buf, { force = true })
+        end
+        M.open_pdf(args.file)
+      end)
+    end,
+  })
+end
+
 --- Open a PDF in the terminal: `kpdf` (kitty graphics + poppler) in a kitty
 --- overlay above nvim; `q` there comes back to the editor. Falls back to the
 --- system application outside kitty or when the viewer is missing.
