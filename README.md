@@ -114,7 +114,8 @@ key requirement for completion anymore.
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)
   are shown, and block tags (`<div>`, `<details>`, `<summary>`) are hidden while
-  their content stays. In Markdown buffers lint findings keep their signs and
+  their content stays. Table rows made only of `<img>` cells render as a
+  side-by-side gallery, as they do on GitHub. In Markdown buffers lint findings keep their signs and
   quickfix entry but no inline text, so the rendering stays readable.
 - Go debugging remains available; automatic Delve installation requires Go.
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
