@@ -34,10 +34,22 @@ return {
       -- [[ Configure Telescope ]]
       -- See `:help telescope` and `:help telescope.setup()`
       require('telescope').setup {
+        defaults = {
+          preview = {
+            -- Picture files are drawn in the preview window (config/telescope_media.lua).
+            filetype_hook = require('config.telescope_media').filetype_hook,
+          },
+        },
         extensions = {
           ['ui-select'] = { require('telescope.themes').get_dropdown() },
         },
       }
+      -- Forget the previewed picture with the picker that showed it.
+      vim.api.nvim_create_autocmd('User', {
+        pattern = 'TelescopeCleanup',
+        group = vim.api.nvim_create_augroup('telescope-media', { clear = true }),
+        callback = function() require('config.telescope_media').filetype_hook('', -1, {}) end,
+      })
 
       -- Enable Telescope extensions if they are installed
       pcall(require('telescope').load_extension, 'fzf')

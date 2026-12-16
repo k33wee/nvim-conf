@@ -127,6 +127,9 @@ key requirement for completion anymore.
   HiDPI); the first render of a file takes a few seconds and shows a notice.
   Set `g:markdown_preview_auto = false` to keep the text and toggle by hand.
   From the shell, `kpdf FILE.md` shows the same page full-window.
+- In Telescope pickers (find files, old files, …) a selected picture file is drawn
+  in the preview window, centred, instead of "Binary cannot be previewed"
+  (`config/telescope_media.lua`); other files are previewed as usual.
 - Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)
