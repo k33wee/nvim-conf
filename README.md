@@ -105,6 +105,10 @@ key requirement for completion anymore.
   started by this Neovim instance, not an existing system service.
 - Browser Markdown preview requires Deno. Run `:Lazy build peek.nvim` to build or
   repair preview assets; opening a preview never triggers a blocking build.
+- PDFs open in the terminal: in Neo-tree, `<cr>` on a `.pdf` (or `P` on any
+  file, or `:PdfOpen file.pdf`) shows it with `kpdf` in a kitty overlay above
+  the editor; `q` there returns to nvim. Outside kitty it opens with the system
+  app. `kpdf` ships with the kitty config in `~/.pi/terminal`.
 - Images (inline in Markdown and when opening an image file) need a kitty
   graphics terminal and ImageMagick. Homebrew's ImageMagick ships without a font
   map, which makes any image containing text (SVG) fail with "unable to read
