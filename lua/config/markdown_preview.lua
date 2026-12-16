@@ -147,8 +147,7 @@ local function build(view)
   end
   -- One buffer line per slice. A line is displayed below the virtual lines of
   -- the slices before it, so line i is displayed at row (their rows) + i: where
-  -- slice i has to start. The buffer line itself is the single row between two
-  -- slices: it shows the window background, which is set to the page's colour.
+  -- slice i has to start.
   local lines = {}
   for _ = 1, count + tail + 2 do
     lines[#lines + 1] = ''
@@ -168,6 +167,11 @@ local function build(view)
       y = row,
       with_virtual_padding = true,
       max_height_window_percentage = 100,
+      -- Drawn one row up, over its own anchor line, and reserving one row less:
+      -- the next slice's line lands exactly where this slice ends. Without
+      -- this every slice starts with a row of bare window background, which
+      -- shows as a band wherever the terminal background is not opaque.
+      render_offset_top = -1,
     })
     if ok and object then
       -- image.nvim follows a picture through an extmark in its own namespace.
@@ -234,12 +238,43 @@ end
 
 local hide -- defined below; the page's keys use it
 
+--- Row of the page displayed for buffer line `line` (1-based): each slice
+--- hangs from its own line and reserves (its rows - 1) lines below it.
+local function page_row(view, line)
+  local row = line - 1
+  for index, slice in ipairs(view.meta.slices) do
+    if index >= line then break end
+    row = row + rows_of(slice.height, view.cell_h) - 1
+  end
+  return row
+end
+
+--- The page row currently at the top of the window.
+local function top_row(view, win)
+  local view_ = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  -- `topfill` counts the virtual lines shown above the first buffer line.
+  return page_row(view, view_.topline) - (view_.topfill or 0)
+end
+
 --- Scroll the page so that it shows the same relative position as the text.
 local function scroll_page(view, win, fraction)
-  if not view.total_rows then return end
-  local top = math.min(math.floor(fraction * view.total_rows) + 1, view.total_rows)
-  pcall(vim.api.nvim_win_set_cursor, win, { top, 0 })
-  vim.cmd('normal! zz')
+  if not view.total_rows or not view.meta then return end
+  local target = math.min(math.floor(fraction * view.total_rows), math.max(view.total_rows - 1, 0))
+  local before, index = 0, 1
+  for position, slice in ipairs(view.meta.slices) do
+    local rows = rows_of(slice.height, view.cell_h)
+    if target < before + rows or position == #view.meta.slices then
+      index = position
+      break
+    end
+    before = before + rows
+  end
+  pcall(vim.api.nvim_win_set_cursor, win, { index, 0 })
+  -- `zz`/`z.` would centre a line that is as tall as a whole slice and scroll
+  -- into it; put the slice's line at the top, then move row by row.
+  vim.cmd('normal! zt')
+  local into = target - page_row(view, index)
+  if into > 0 then vim.cmd('normal! ' .. into .. "\\<C-e>") end
 end
 
 --- The page's keys: they bring the text back, then do what they always do.
@@ -286,7 +321,7 @@ function M.hide(bufnr, win)
   local view = views[bufnr]
   if not view or view.page_win ~= win then return end
   view.page_win, view.switching = nil, true
-  local fraction = view.total_rows and (vim.fn.line('w0', win) - 1) / math.max(view.total_rows - 1, 1) or 0
+  local fraction = view.total_rows and view.meta and top_row(view, win) / math.max(view.total_rows - 1, 1) or 0
   if vim.api.nvim_win_is_valid(win) then
     vim.api.nvim_win_set_buf(win, bufnr)
     restore_options(win, view)
