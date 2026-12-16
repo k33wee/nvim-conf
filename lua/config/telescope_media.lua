@@ -98,6 +98,12 @@ function M.filetype_hook(filepath, bufnr, opts)
   return false
 end
 
+--- Forget the picture as soon as its preview goes away: the terminal keeps a
+--- drawing until something deletes it, so it would stay over the editor.
+function M.forget()
+  drop_picture()
+end
+
 --- Make Telescope preview a picture again every time it is selected.
 function M.setup()
   if installed then
@@ -119,6 +125,22 @@ function M.setup()
     end
     return maker(filepath, bufnr, opts)
   end
+  local group = vim.api.nvim_create_augroup('telescope-media', { clear = true })
+  -- The picker closed (Escape, Enter, …).
+  vim.api.nvim_create_autocmd('User', {
+    group = group,
+    pattern = 'TelescopeCleanup',
+    callback = M.forget,
+  })
+  -- Or its preview window did, without the picker (a layout change).
+  vim.api.nvim_create_autocmd({ 'WinClosed', 'BufWinLeave' }, {
+    group = group,
+    callback = function(args)
+      if shown and (tonumber(args.match) == shown.window or args.buf == shown.buffer) then
+        drop_picture()
+      end
+    end,
+  })
 end
 
 return M
