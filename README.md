@@ -117,6 +117,11 @@ key requirement for completion anymore.
   map, which makes any image containing text (SVG) fail with "unable to read
   font"; run `scripts/imagemagick-fonts.sh` once after installing it.
 - `:checkhealth config` checks local integrations, including that font map.
+- `<leader>mp` (or `:MdPreview`) shows the current Markdown file in the terminal
+  as rendered pages, with the same viewer used for PDFs (`kpdf`, in a kitty
+  overlay); `j`/`k` change page, `/` searches, `r` renders again after saving,
+  `q` returns to the editor. It needs pandoc and Chrome; the browser preview
+  remains available as `:PeekOpen`.
 - Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)

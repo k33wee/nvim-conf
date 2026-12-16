@@ -26,6 +26,11 @@ require('config.opencode').setup()
 require('config.terminals').setup()
 require('config.markdown_html').setup()
 require('config.media').setup_pdf()
+-- Markdown preview in the terminal: same viewer as PDFs (kpdf, in a kitty overlay).
+vim.api.nvim_create_user_command('MdPreview', function()
+  require('config.media').open_pdf(vim.api.nvim_buf_get_name(0))
+end, { desc = 'Preview the current Markdown file in the terminal' })
+vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review in the terminal' })
 require('config.autocmds').setup()
 require('config.lazy').setup()
 

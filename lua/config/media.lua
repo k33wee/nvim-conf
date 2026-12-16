@@ -56,8 +56,8 @@ function M.setup_pdf()
   })
 end
 
---- Open a PDF in the terminal: `kpdf` (kitty graphics + poppler) in a kitty
---- overlay above nvim; `q` there comes back to the editor. Falls back to the
+--- Open a PDF or Markdown file in the terminal: `kpdf` (kitty graphics; poppler,
+--- and pandoc + Chrome for Markdown) in a kitty overlay above nvim; `q` there comes back to the editor. Falls back to the
 --- system application outside kitty or when the viewer is missing.
 function M.open_pdf(path)
   local target = normalize_path(path or vim.api.nvim_buf_get_name(0))

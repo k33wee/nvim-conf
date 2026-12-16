@@ -31,18 +31,8 @@ return {
       if result.code ~= 0 then error(result.stderr or 'Failed to build peek.nvim') end
     end,
     cmd = { 'PeekOpen', 'PeekClose' },
-    keys = {
-      {
-        '<leader>mp',
-        function() vim.cmd.PeekOpen() end,
-        desc = '[M]arkdown [P]review',
-      },
-      {
-        '<leader>mP',
-        function() vim.cmd.PeekClose() end,
-        desc = '[M]arkdown preview close',
-      },
-    },
+    -- `<leader>mp` shows the document in the terminal (kpdf renders Markdown to
+    -- pages); the browser preview stays available as :PeekOpen / :PeekClose.
     config = function(plugin)
       local function ensure_peek_assets()
         if vim.fn.executable 'deno' == 1 and vim.uv.fs_stat(plugin.dir .. '/public/main.bundle.js') then return true end
