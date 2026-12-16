@@ -117,11 +117,16 @@ key requirement for completion anymore.
   map, which makes any image containing text (SVG) fail with "unable to read
   font"; run `scripts/imagemagick-fonts.sh` once after installing it.
 - `:checkhealth config` checks local integrations, including that font map.
-- `<leader>mp` (or `:MdPreview`) shows the current Markdown file in the terminal
-  as rendered pages, with the same viewer used for PDFs (`kpdf`, in a kitty
-  overlay); `j`/`k` change page, `/` searches, `r` renders again after saving,
-  `q` returns to the editor. It needs pandoc and Chrome; the browser preview
-  remains available as `:PeekOpen`.
+- Markdown has a rendered **page inside the editor window** (`config/markdown_preview.lua`,
+  like the preview of an IDE): in normal mode the window shows the document as
+  a GitHub-like page next to the file tree; `i`, `a`, `o`, … bring the raw text
+  back at the matching position, and leaving insert mode shows the page again.
+  `<leader>mp` (or `:MdPreview`) toggles it, `:w` on the page saves the
+  Markdown file, and saving re-renders it. The page is produced in the
+  background by `scripts/markdown-render.py` (pandoc + headless Chrome, 2x for
+  HiDPI); the first render of a file takes a few seconds and shows a notice.
+  Set `g:markdown_preview_auto = false` to keep the text and toggle by hand.
+  From the shell, `kpdf FILE.md` shows the same page full-window.
 - Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)
