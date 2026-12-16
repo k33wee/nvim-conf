@@ -110,6 +110,12 @@ key requirement for completion anymore.
   map, which makes any image containing text (SVG) fail with "unable to read
   font"; run `scripts/imagemagick-fonts.sh` once after installing it.
 - `:checkhealth config` checks local integrations, including that font map.
+- Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
+  HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
+  covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)
+  are shown, and block tags (`<div>`, `<details>`, `<summary>`) are hidden while
+  their content stays. In Markdown buffers lint findings keep their signs and
+  quickfix entry but no inline text, so the rendering stays readable.
 - Go debugging remains available; automatic Delve installation requires Go.
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
   it stays disabled on older supported editors rather than failing during startup.

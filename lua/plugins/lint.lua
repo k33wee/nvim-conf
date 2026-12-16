@@ -9,6 +9,24 @@ return {
         markdown = { 'markdownlint-cli2' },
       }
 
+      -- In Markdown the rendered view (markview) must stay readable: lint results
+      -- remain in the quickfix and as signs, but without inline text/underline.
+      -- Diagnostic config is global per namespace (buffer-local values are
+      -- ignored for the linter's namespace), so it is switched on buffer entry.
+      local namespaces = {}
+      for _, name in ipairs(lint.linters_by_ft.markdown or {}) do
+        namespaces[#namespaces + 1] = lint.get_namespace(name)
+      end
+      local function apply_display()
+        local prose = vim.list_contains({ 'markdown', 'quarto', 'rmd' }, vim.bo.filetype)
+        for _, namespace in ipairs(namespaces) do
+          vim.diagnostic.config({ virtual_text = not prose, underline = not prose, virtual_lines = not prose and false }, namespace)
+        end
+      end
+      apply_display()
+      vim.api.nvim_create_autocmd({ 'BufEnter', 'FileType' }, { callback = vim.schedule_wrap(apply_display) })
+      vim.api.nvim_create_autocmd({ 'BufEnter', 'FileType' }, { callback = vim.schedule_wrap(apply_display) })
+
       -- To allow other plugins to add linters to require('lint').linters_by_ft,
       -- instead set linters_by_ft like this:
       -- lint.linters_by_ft = lint.linters_by_ft or {}
