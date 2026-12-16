@@ -31,8 +31,9 @@ return {
       if result.code ~= 0 then error(result.stderr or 'Failed to build peek.nvim') end
     end,
     cmd = { 'PeekOpen', 'PeekClose' },
-    -- `<leader>mp` shows the document in a new kitty window (kpdf renders
-    -- Markdown to pages); the browser preview stays as :PeekOpen / :PeekClose.
+    -- `<leader>mp` splits the kitty window and shows the document with kpdf in
+    -- its right half (kpdf renders Markdown to pages); the browser preview
+    -- stays as :PeekOpen / :PeekClose.
     config = function(plugin)
       local function ensure_peek_assets()
         if vim.fn.executable 'deno' == 1 and vim.uv.fs_stat(plugin.dir .. '/public/main.bundle.js') then return true end

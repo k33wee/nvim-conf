@@ -118,11 +118,13 @@ key requirement for completion anymore.
   font"; run `scripts/imagemagick-fonts.sh` once after installing it.
 - `:checkhealth config` checks local integrations, including that font map.
 - Markdown is edited as text (markview styles it in the buffer). `<leader>mp` (or
-  `:MdPreview`) opens the file in a **new kitty window** where `kpdf` shows it
-  as rendered pages: rich formatting, HTML and images (pandoc + headless
-  Chrome; it needs `pandoc` and Chrome). In kitty, `super+shift+m` (⌘⇧M on macOS) does
-  the same for the Markdown file nvim is editing. From the shell,
-  `kpdf FILE.md` shows the same pages in an overlay.
+  `:MdPreview`) splits the kitty window and shows the file with `kpdf` in the
+  right half: rendered pages with rich formatting, HTML and images (pandoc +
+  headless Chrome; it needs `pandoc` and Chrome), where collapsible blocks open
+  and close with a click. `q` in that half closes it. In kitty,
+  `super+shift+m` (⌘⇧M on macOS) does the same from any window; without a
+  Markdown file being edited, the new half gets a shell. From the shell,
+  `kpdf FILE.md` shows it in an overlay.
 - Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)

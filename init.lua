@@ -26,12 +26,14 @@ require('config.opencode').setup()
 require('config.terminals').setup()
 require('config.markdown_html').setup()
 require('config.media').setup_pdf()
--- Markdown: `<leader>mp` opens the file in a new kitty window with kpdf, which
--- renders Markdown (rich formatting, HTML, images) to pages.
+-- Markdown: `<leader>mp` splits the kitty window and shows the file with kpdf
+-- in the right half (rendered: rich formatting, HTML, images). The file being
+-- edited is also recorded for kitty's `super+shift+m`, which does the same
+-- from outside nvim.
 vim.api.nvim_create_user_command('MdPreview', function()
   require('config.media').open_markdown(vim.api.nvim_buf_get_name(0))
-end, { desc = 'Open the current Markdown file in a new kitty window' })
-vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review in a new kitty window' })
+end, { desc = 'Show the current Markdown file with kpdf in half of the window' })
+vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review with kpdf in half of the window' })
 require('config.media').setup_markdown()
 require('config.autocmds').setup()
 require('config.lazy').setup()

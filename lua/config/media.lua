@@ -56,12 +56,10 @@ function M.setup_pdf()
   })
 end
 
---- Open a PDF or Markdown file in the terminal: `kpdf` (kitty graphics; poppler,
---- and pandoc + Chrome for Markdown) in a kitty overlay above nvim; `q` there comes back to the editor. Falls back to the
---- system application outside kitty or when the viewer is missing.
---- Open a PDF or Markdown file with `kpdf`, in a kitty overlay (PDF) or in a
---- new kitty window (Markdown). Outside kitty, the system opener is used.
-function M.open_pdf(path, window_type)
+--- Open a file with `kpdf` (the kitty PDF and Markdown viewer): in an overlay
+--- (a PDF from neo-tree), or in a split taking half of the window (a Markdown
+--- file from `<leader>mp`). Outside kitty, the system opener is used.
+function M.open_pdf(path, placement)
   local target = normalize_path(path or vim.api.nvim_buf_get_name(0))
   if not target then
     vim.notify('No file path given.', vim.log.levels.WARN)
@@ -72,13 +70,15 @@ function M.open_pdf(path, window_type)
     M.open(target)
     return
   end
+  -- A split is a window launched at a location (kitty has no `--type=split`).
+  local launch = placement == 'split' and { '--location=vsplit' } or { '--type=overlay' }
   local result = vim.system({
     'kitty',
     '@',
     '--to',
     vim.env.KITTY_LISTEN_ON,
     'launch',
-    '--type=' .. (window_type or 'overlay'),
+    unpack(launch),
     '--title=' .. vim.fn.fnamemodify(target, ':t'),
     '--cwd=' .. vim.fn.fnamemodify(target, ':h'),
     viewer,
@@ -90,10 +90,9 @@ function M.open_pdf(path, window_type)
   end
 end
 
---- Show a Markdown file in a new kitty window: kpdf renders it (rich
---- formatting, HTML, images) to pages.
+--- Show a Markdown file with kpdf in the right half of the window.
 function M.open_markdown(path)
-  M.open_pdf(path, 'os-window')
+  M.open_pdf(path, 'split')
 end
 
 --- The Markdown file being edited, for kitty's `super+shift+m` shortcut: the
