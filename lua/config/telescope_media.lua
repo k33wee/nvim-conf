@@ -110,7 +110,7 @@ function M.setup()
   end
   installed = true
   local maker = config.values.buffer_previewer_maker
-  values.buffer_previewer_maker = function(filepath, bufnr, opts)
+  config.values.buffer_previewer_maker = function(filepath, bufnr, opts)
     opts = opts or {}
     -- `bufname` is Telescope's "this buffer already shows that file": true
     -- only for text, whose lines stay in the buffer.
