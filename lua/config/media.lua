@@ -81,6 +81,8 @@ function M.open_pdf(path, placement)
     unpack(launch),
     '--title=' .. vim.fn.fnamemodify(target, ':t'),
     '--cwd=' .. vim.fn.fnamemodify(target, ':h'),
+    '--env',
+    'KPDF_THEME=' .. vim.o.background,
     viewer,
     target,
   }, { text = true }):wait()
