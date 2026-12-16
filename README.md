@@ -108,6 +108,11 @@ key requirement for completion anymore.
 - Go debugging remains available; automatic Delve installation requires Go.
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
   it stays disabled on older supported editors rather than failing during startup.
+- Kitty is the primary terminal on macOS and Linux; its config lives in
+  `~/.pi/terminal/kitty` (see that README). kitty's `scrollback_pager` is Neovim
+  (`kitty/scrollback-pager.sh`, a wrapper around kitty's documented recipe), so
+  `ctrl+shift+h` opens the terminal scrollback in this config and `ctrl+shift+g`
+  the last command output. No plugin is involved.
 - `:checkhealth config` checks local integrations. Upstream plugin health checks
   are no longer replaced or silenced by copied implementations.
 

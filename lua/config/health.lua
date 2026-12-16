@@ -26,6 +26,11 @@ function M.check()
       vim.health.info(command .. ': not installed; optional feature unavailable: ' .. feature)
     end
   end
+  if vim.env.TERM == 'xterm-kitty' then
+    vim.health.ok 'Kitty terminal: scrollback opens in Neovim with ctrl+shift+h (see ~/.pi/terminal/README.md)'
+  else
+    vim.health.info 'Not running in kitty; its scrollback pager (Neovim) is not in use'
+  end
   if vim.fn.has 'nvim-0.12' == 0 or type(jit) ~= 'table' then
     vim.health.info 'Graphical color picker disabled: its current release requires Neovim 0.12+ with LuaJIT.'
   end
