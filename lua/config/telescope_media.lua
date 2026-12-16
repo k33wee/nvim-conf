@@ -103,9 +103,13 @@ function M.setup()
   if installed then
     return
   end
+  -- The tests load this config with a stand-in for Telescope.
+  local ok, config = pcall(require, 'telescope.config')
+  if not ok or type(config.values) ~= 'table' or type(config.values.buffer_previewer_maker) ~= 'function' then
+    return
+  end
   installed = true
-  local values = require('telescope.config').values
-  local maker = values.buffer_previewer_maker
+  local maker = config.values.buffer_previewer_maker
   values.buffer_previewer_maker = function(filepath, bufnr, opts)
     opts = opts or {}
     -- `bufname` is Telescope's "this buffer already shows that file": true
