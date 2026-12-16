@@ -59,10 +59,12 @@ end
 --- Open a PDF or Markdown file in the terminal: `kpdf` (kitty graphics; poppler,
 --- and pandoc + Chrome for Markdown) in a kitty overlay above nvim; `q` there comes back to the editor. Falls back to the
 --- system application outside kitty or when the viewer is missing.
-function M.open_pdf(path)
+--- Open a PDF or Markdown file with `kpdf`, in a kitty overlay (PDF) or in a
+--- new kitty window (Markdown). Outside kitty, the system opener is used.
+function M.open_pdf(path, window_type)
   local target = normalize_path(path or vim.api.nvim_buf_get_name(0))
   if not target then
-    vim.notify('No PDF path given.', vim.log.levels.WARN)
+    vim.notify('No file path given.', vim.log.levels.WARN)
     return
   end
   local viewer = vim.fn.exepath 'kpdf'
@@ -76,7 +78,7 @@ function M.open_pdf(path)
     '--to',
     vim.env.KITTY_LISTEN_ON,
     'launch',
-    '--type=overlay',
+    '--type=' .. (window_type or 'overlay'),
     '--title=' .. vim.fn.fnamemodify(target, ':t'),
     '--cwd=' .. vim.fn.fnamemodify(target, ':h'),
     viewer,
@@ -86,6 +88,31 @@ function M.open_pdf(path)
     vim.notify('kpdf failed: ' .. (result.stderr or ''):gsub('%s+', ' '), vim.log.levels.ERROR)
     M.open(target)
   end
+end
+
+--- Show a Markdown file in a new kitty window: kpdf renders it (rich
+--- formatting, HTML, images) to pages.
+function M.open_markdown(path)
+  M.open_pdf(path, 'os-window')
+end
+
+--- The Markdown file being edited, for kitty's `super+shift+m` shortcut: the
+--- shortcut runs outside nvim, so it reads it from this file.
+local CURRENT = vim.fn.stdpath('state') .. '/kitty-markdown'
+
+function M.setup_markdown()
+  vim.fn.mkdir(vim.fn.fnamemodify(CURRENT, ':h'), 'p')
+  local remember = function()
+    local name = vim.api.nvim_buf_get_name(0)
+    local markdown = name:lower():match('%.m[d]x?$') or name:lower():match('%.markdown$') or name:lower():match('%.qmd$')
+    if markdown and vim.fn.filereadable(name) == 1 then
+      vim.fn.writefile({ name }, CURRENT)
+    end
+  end
+  vim.api.nvim_create_autocmd({ 'BufEnter', 'FocusGained' }, {
+    group = vim.api.nvim_create_augroup('kitty-markdown', { clear = true }),
+    callback = remember,
+  })
 end
 
 function M.open_neotree_node(state)

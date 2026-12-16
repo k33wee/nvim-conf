@@ -26,8 +26,13 @@ require('config.opencode').setup()
 require('config.terminals').setup()
 require('config.markdown_html').setup()
 require('config.media').setup_pdf()
--- Markdown: rendered page in the editor window (see config/markdown_preview.lua).
-require('config.markdown_preview').setup()
+-- Markdown: `<leader>mp` opens the file in a new kitty window with kpdf, which
+-- renders Markdown (rich formatting, HTML, images) to pages.
+vim.api.nvim_create_user_command('MdPreview', function()
+  require('config.media').open_markdown(vim.api.nvim_buf_get_name(0))
+end, { desc = 'Open the current Markdown file in a new kitty window' })
+vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review in a new kitty window' })
+require('config.media').setup_markdown()
 require('config.autocmds').setup()
 require('config.lazy').setup()
 

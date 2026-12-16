@@ -117,23 +117,12 @@ key requirement for completion anymore.
   map, which makes any image containing text (SVG) fail with "unable to read
   font"; run `scripts/imagemagick-fonts.sh` once after installing it.
 - `:checkhealth config` checks local integrations, including that font map.
-- Markdown has a rendered **page inside the editor window** (`config/markdown_preview.lua`,
-  like the preview of an IDE): in normal mode the window shows the document as
-  a GitHub-like page next to the file tree; `i`, `a`, `o`, … bring the raw text
-  back at the matching position, and leaving insert mode shows the page again.
-  `<leader>mp` (or `:MdPreview`) toggles it, `:w` on the page saves the
-  Markdown file, and saving re-renders it. The page is produced in the
-  background by `scripts/markdown-render.py` (pandoc + headless Chrome, 2x for
-  HiDPI); the first render of a file takes a few seconds and shows a notice.
-  Set `g:markdown_preview_auto = false` to keep the text and toggle by hand.
-  From the shell, `kpdf FILE.md` shows the same page full-window.
-- In Telescope pickers (find files, old files, …) a selected picture file is drawn
-  in the preview window, centred, instead of "Binary cannot be previewed"
-  (`config/telescope_media.lua`); other files are previewed as usual.
-- An image file opened in a window (from neo-tree, `:e`, …) is drawn in the
-  middle of it, without line numbers or indent guides around it
-  (`config/image_center.lua`); the window's settings return when you leave the
-  picture.
+- Markdown is edited as text (markview styles it in the buffer). `<leader>mp` (or
+  `:MdPreview`) opens the file in a **new kitty window** where `kpdf` shows it
+  as rendered pages: rich formatting, HTML and images (pandoc + headless
+  Chrome; it needs `pandoc` and Chrome). In kitty, `super+shift+m` (⌘⇧M on macOS) does
+  the same for the Markdown file nvim is editing. From the shell,
+  `kpdf FILE.md` shows the same pages in an overlay.
 - Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
   HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
   covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)
