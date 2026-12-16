@@ -44,12 +44,9 @@ return {
           ['ui-select'] = { require('telescope.themes').get_dropdown() },
         },
       }
-      -- Forget the previewed picture with the picker that showed it.
-      vim.api.nvim_create_autocmd('User', {
-        pattern = 'TelescopeCleanup',
-        group = vim.api.nvim_create_augroup('telescope-media', { clear = true }),
-        callback = function() require('config.telescope_media').filetype_hook('', -1, {}) end,
-      })
+      -- Selected pictures are previewed again every time (Telescope would
+      -- otherwise reuse their, by now emptied, buffer).
+      require('config.telescope_media').setup()
 
       -- Enable Telescope extensions if they are installed
       pcall(require('telescope').load_extension, 'fzf')
