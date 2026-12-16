@@ -20,7 +20,8 @@ local views = {} -- [Markdown buffer] = view
 local jobs = {} -- [Markdown buffer] = true while its page is being rendered
 
 -- How the page is displayed: no line numbers, signs, folds or wrapping.
-local PAGE_OPTIONS = { number = false, relativenumber = false, signcolumn = 'no', foldcolumn = '0', list = false, cursorline = false, spell = false, wrap = false }
+vim.api.nvim_set_hl(0, 'MarkdownPreviewBg', { bg = '#0d1117' }) -- the page's own background
+local PAGE_OPTIONS = { number = false, relativenumber = false, signcolumn = 'no', foldcolumn = '0', list = false, cursorline = false, spell = false, wrap = false, winhl = 'Normal:MarkdownPreviewBg,NormalNC:MarkdownPreviewBg' }
 
 ---------------------------------------------------------------------------
 -- helpers
@@ -139,12 +140,17 @@ local function build(view)
   local win = view.page_win
   local live = win and vim.api.nvim_win_is_valid(win)
   local tail = live and vim.fn.winheight(win) or 40
+  local count = #view.meta.slices
   view.total_rows = 0
   for _, slice in ipairs(view.meta.slices) do
     view.total_rows = view.total_rows + rows_of(slice.height, view.cell_h)
   end
+  -- One buffer line per slice. A line is displayed below the virtual lines of
+  -- the slices before it, so line i is displayed at row (their rows) + i: where
+  -- slice i has to start. The buffer line itself is the single row between two
+  -- slices: it shows the window background, which is set to the page's colour.
   local lines = {}
-  for _ = 1, view.total_rows + tail + 2 do
+  for _ = 1, count + tail + 2 do
     lines[#lines + 1] = ''
   end
   vim.bo[bufnr].modifiable = true
@@ -153,9 +159,8 @@ local function build(view)
   if not live then return end
 
   local image = require 'image'
-  local row = 0
-  for _, slice in ipairs(view.meta.slices) do
-    local rows = rows_of(slice.height, view.cell_h)
+  for index, slice in ipairs(view.meta.slices) do
+    local row = index - 1
     local ok, object = pcall(image.from_file, outdir_for(view.path) .. '/' .. slice.file, {
       buffer = bufnr,
       window = win,
@@ -170,7 +175,6 @@ local function build(view)
       view.images[#view.images + 1] = object
       pcall(object.render, object)
     end
-    row = row + rows
   end
   view.built_width, view.built_cell = view.width, view.cell_w
 end
