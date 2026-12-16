@@ -19,9 +19,10 @@ local marks_namespace = vim.api.nvim_create_namespace 'image.nvim'
 local views = {} -- [Markdown buffer] = view
 local jobs = {} -- [Markdown buffer] = true while its page is being rendered
 
--- How the page is displayed: no line numbers, signs, folds or wrapping.
+-- How the page is displayed: no line numbers, signs, folds or wrapping, and
+-- no scroll margin (with it, the last lines push the view past the page).
 vim.api.nvim_set_hl(0, 'MarkdownPreviewBg', { bg = '#0d1117' }) -- the page's own background
-local PAGE_OPTIONS = { number = false, relativenumber = false, signcolumn = 'no', foldcolumn = '0', list = false, cursorline = false, spell = false, wrap = false, winhl = 'Normal:MarkdownPreviewBg,NormalNC:MarkdownPreviewBg' }
+local PAGE_OPTIONS = { number = false, relativenumber = false, signcolumn = 'no', foldcolumn = '0', list = false, cursorline = false, spell = false, wrap = false, scrolloff = 0, sidescrolloff = 0, winhl = 'Normal:MarkdownPreviewBg,NormalNC:MarkdownPreviewBg' }
 
 ---------------------------------------------------------------------------
 -- helpers
@@ -139,7 +140,6 @@ local function build(view)
   clear_page(view)
   local win = view.page_win
   local live = win and vim.api.nvim_win_is_valid(win)
-  local tail = live and vim.fn.winheight(win) or 40
   local count = #view.meta.slices
   view.total_rows = 0
   for _, slice in ipairs(view.meta.slices) do
@@ -148,8 +148,12 @@ local function build(view)
   -- One buffer line per slice. A line is displayed below the virtual lines of
   -- the slices before it, so line i is displayed at row (their rows) + i: where
   -- slice i has to start.
+  -- No spare lines: nvim measures the scroll limit in buffer lines and does
+  -- not know how tall the virtual ones are, so anything below the page could
+  -- be scrolled until the page is out of the window. keep_page_in_view()
+  -- enforces the real limit.
   local lines = {}
-  for _ = 1, count + tail + 2 do
+  for _ = 1, count do
     lines[#lines + 1] = ''
   end
   vim.bo[bufnr].modifiable = true
@@ -238,6 +242,17 @@ end
 
 local hide -- defined below; the page's keys use it
 
+--- Scroll the window by `rows` screen rows (negative: up).
+local function scroll_rows(win, rows)
+  if rows == 0 or not vim.api.nvim_win_is_valid(win) then return end
+  local key = rows > 0 and 'C-e' or 'C-y'
+  -- :normal takes literal keys: the \<C-x> notation is only understood inside
+  -- a double-quoted :execute argument.
+  vim.api.nvim_win_call(win, function()
+    vim.cmd('execute "normal! ' .. math.abs(rows) .. '\\<' .. key .. '>"')
+  end)
+end
+
 --- Row of the page displayed for buffer line `line` (1-based): each slice
 --- hangs from its own line and reserves (its rows - 1) lines below it.
 local function page_row(view, line)
@@ -254,6 +269,20 @@ local function top_row(view, win)
   local view_ = vim.api.nvim_win_call(win, vim.fn.winsaveview)
   -- `topfill` counts the virtual lines shown above the first buffer line.
   return page_row(view, view_.topline) - (view_.topfill or 0)
+end
+
+--- Never let the window scroll past the end of the page: the page's last row
+--- may reach the window's bottom row, and no further.
+local function keep_page_in_view(view, win)
+  if not view.meta or not view.total_rows or not vim.api.nvim_win_is_valid(win) then return end
+  if vim.api.nvim_win_get_buf(win) ~= view.preview then return end
+  local newest = math.max(view.total_rows - vim.fn.winheight(win), 0)
+  local excess = top_row(view, win) - newest
+  if excess > 0 then
+    view.correcting = true
+    scroll_rows(win, -excess)
+    view.correcting = nil
+  end
 end
 
 --- Scroll the page so that it shows the same relative position as the text.
@@ -274,7 +303,7 @@ local function scroll_page(view, win, fraction)
   -- into it; put the slice's line at the top, then move row by row.
   vim.cmd('normal! zt')
   local into = target - page_row(view, index)
-  if into > 0 then vim.cmd('normal! ' .. into .. "\\<C-e>") end
+  scroll_rows(win, into)
 end
 
 --- The page's keys: they bring the text back, then do what they always do.
@@ -293,6 +322,26 @@ local function attach_keys(view)
   for key, motion in pairs({ i = '', a = 'l', I = '_', A = '$', o = 'o', O = 'O' }) do
     vim.keymap.set('n', key, back(motion), { buffer = view.preview, silent = true, desc = 'Edit the Markdown (' .. key .. ')' })
   end
+  -- A buffer line is as tall as a whole slice: j/k would jump a screenful.
+  -- They scroll the page a few rows instead, like a document.
+  local scroll = function(rows)
+    return function()
+      scroll_rows(vim.api.nvim_get_current_win(), math.max(vim.v.count, 1) * rows)
+    end
+  end
+  vim.keymap.set('n', 'j', scroll(3), { buffer = view.preview, silent = true, desc = 'Scroll the page down' })
+  vim.keymap.set('n', 'k', scroll(-3), { buffer = view.preview, silent = true, desc = 'Scroll the page up' })
+  local go = function(to_end)
+    return function()
+      local win = vim.api.nvim_get_current_win()
+      if not view.meta or not view.total_rows then return end
+      local target = to_end and math.max(view.total_rows - vim.fn.winheight(win), 0) or 0
+      pcall(vim.api.nvim_win_set_cursor, win, { to_end and #view.meta.slices or 1, 0 })
+      scroll_rows(win, target - top_row(view, win))
+    end
+  end
+  vim.keymap.set('n', 'gg', go(false), { buffer = view.preview, silent = true, desc = 'Top of the page' })
+  vim.keymap.set('n', 'G', go(true), { buffer = view.preview, silent = true, desc = 'End of the page' })
 end
 
 --- Show the page in `win`. One window at a time shows a document's page.
@@ -425,6 +474,20 @@ function M.setup()
           restore_options(win, view)
         end
       end
+    end,
+  })
+
+  -- The page cannot be scrolled past its end.
+  vim.api.nvim_create_autocmd({ 'WinScrolled', 'CursorMoved', 'WinResized' }, {
+    group = group,
+    callback = function(args)
+      local view
+      if args.buf then
+        for _, candidate in pairs(views) do
+          if candidate.preview == args.buf or candidate.source == args.buf then view = candidate end
+        end
+      end
+      if view and not view.correcting then keep_page_in_view(view, vim.api.nvim_get_current_win()) end
     end,
   })
 
