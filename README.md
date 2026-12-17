@@ -19,92 +19,69 @@ A starting point for Neovim that is:
 This configuration requires Neovim 0.11+. Plugin versions remain pinned in
 `lazy-lock.json`; use `:Lazy` to manage them.
 
-### Pi (native Neovim UI)
+### Pi
 
-Install [Pi](https://pi.dev) and configure its provider credentials normally.
-The integration uses `pi --mode rpc` over pipes, **not** terminal buffers,
-external terminal launchers, tmux, or Termux. Ordinary shell terminals are separate.
-The legacy Lua module name `config.opencode` is retained for existing config imports.
-
-| Shortcut / command | Action |
-| --- | --- |
-| `<leader>cp` / `:Pi [text]` | Open a multiline prompt editor |
-| `<leader>cP` / `:PiToggle` | Show/hide the transcript without disconnecting |
-| Visual `<leader>cp` or `<leader>cP` | Prefill the prompt with file/range and selected text, including unsaved edits |
-| `<leader>cm` | Generate a conventional commit subject **and body** from staged changes; copy to clipboard and unnamed register |
-| `:PiAbort` / transcript `<C-c>` | Clear the queue, recover queued text as a draft, and abort |
-| `:PiNew` | Ask Pi to start a fresh session |
-| `:PiModel` | Choose an available provider/model |
-| `:PiStop` | Stop this project's owned Pi process |
-
-In the transcript, `i` or Enter opens the composer; `q` hides the panel.
-In the composer, **Ctrl-S sends**; Escape then `q` cancels and keeps the draft.
-Wait for `[Connected]` before sending. Rejected prompts are kept as drafts;
-timeouts do not automatically resend a potentially accepted request.
-
-Each working directory has its own subprocess. Hiding the panel keeps the session
-alive; reconnecting within the same Neovim instance reuses Pi's saved session path.
-Pi owns session storage, project trust, tools, extensions, and permission decisions.
-Extension select/confirm/input/editor dialogs are forwarded to Neovim; cancelling
-never grants approval. TUI-only custom widgets and built-in TUI commands such as
-`/login` are not available over RPC; use standalone Pi for those.
-Owned Pi/Ollama processes are shut down on editor exit; unrelated processes
-are never killed. The old `pi_external_terminal` / `opencode_external_terminal`
-settings are no longer used.
-
-Optional overrides, set before opening Pi:
-
-```lua
-vim.g.pi_command = { 'pi' } -- argv list; also accepts an executable path
-vim.g.pi_model = 'openrouter/free'
-vim.g.pi_thinking = 'minimal'
-```
+[Pi](https://pi.dev) runs in its own terminal (in kitty: a split, a tab or an OS
+window, opened from Pi itself), not inside Neovim: this configuration has no RPC
+bridge, chat buffer or terminal emulator. Neovim uses Pi only for inline
+completion (`lua/config/pi.lua` builds the `pi` command line).
 
 ### Pi inline completion
 
-Minuet ghost text uses **Pi with `zai/glm-5.3-flash` and `low` thinking**, matching
-the small-model Pi profile. Pi resolves its own credentials and model catalog,
-including `PI_CODING_AGENT_DIR`; Neovim no longer reads or copies API keys.
-This is independent of the chat/commit model and the separate local Ollama prompts.
+`lua/config/inline.lua` draws ghost text from **Pi with `zai/glm-5.3-flash` and
+`low` thinking**; there is no completion plugin. Pi resolves its own credentials
+and model catalog, including `PI_CODING_AGENT_DIR`; Neovim never reads API keys.
 
-- **Tab** accepts the suggestion; Alt-L accepts one line; Alt-N requests/cycles
-  suggestions; Alt-P cycles backwards. Existing AI enable/disable/toggle shortcuts remain.
-- `:SelectInlineModel` offers GLM Flash / GLM Highspeed; alternatively use
-  `:SelectInlineModel provider/model` for another Pi model. Use built-in providers
-  or providers defined in Pi's `models.json`: extension-registered providers are
-  intentionally not loaded for background completions.
-- `:CheckInlineCompletionProvider` shows the selected profile and Pi availability.
-  To verify credentials, run `pi auth check --model zai/glm-5.3-flash --no-refresh`.
-- Each request is an asynchronous, isolated Pi print process: no tools, extensions,
-  MCP, project resources, or saved conversation. Context goes through stdin, not
-  command-line arguments. Background catalog refreshes are disabled, not model requests.
-- Minuet limits context to 8,000 characters, debounces typing for 500 ms, and makes
-  one suggestion per request with an eight-second deadline. Moving, editing,
-  leaving insert mode, or selecting another model cancels pending work; stale
-  results cannot overwrite a newer suggestion. A CLI process is started per request,
-  trading some startup latency for simple isolation and no persistent agent history.
-- Completion is blocked (including manual requests) in scratch, read-only, binary,
-  `.env` / `.env.*`, `.pem`, and `.key` buffers. Other enabled buffers send context
-  to the selected provider; this is not a general secret-detection guarantee.
+- **Tab** accepts the suggestion; Alt-L accepts one line; Alt-N asks again.
+  `<leader>ae` / `<leader>ad` / `<leader>at` enable, disable and toggle it
+  (`:InlineCompletionEnable`, `:InlineCompletionDisable`, `:InlineCompletionToggle`).
+- `:SelectInlineModel` offers GLM Flash / GLM Highspeed, or takes a
+  `provider/model`. `:CheckInlineCompletionProvider` shows the profile and whether
+  Pi is installed; `pi auth check --model zai/glm-5.3-flash --no-refresh` checks credentials.
+- One `pi --mode rpc` child serves the whole Neovim instance: started by the first
+  request, stopped after a minute idle, replaced if it exits. It runs without tools,
+  extensions, MCP, skills, context files or session, and every request ends with
+  `new_session`, so no completion sees an earlier one. This saves the ~320 ms CLI
+  start-up of a process per request; the model's own first token (~0.8 s) is the rest.
+- Context and suggestions are **scope driven**: Pi sees the construct around the
+  cursor (found with Tree-sitter) instead of the whole file, and a suggestion is cut
+  at the last line of that scope, so it never proposes code past the closing `end`,
+  `}` or similar. `scope = 'block'` (default) is the innermost multi-line construct,
+  `'function'` the innermost function or method, `'file'` the old whole-file
+  behaviour. Without a parser for the language the file is used.
+- Everything else is a limit you can set in `vim.g.inline_completion`:
 
-Optional defaults, set before Minuet loads:
+  ```lua
+  vim.g.inline_completion = {
+    scope = 'block', -- block | function | file
+    context = 8000, -- characters on each side of the cursor
+    debounce = 250, -- ms after the last keystroke
+    timeout = 8000, -- ms before a request and its Pi process are dropped
+    idle = 60000, -- ms before the idle Pi process is stopped
+    max_lines = 3, max_chars = 600, -- longer replies are discarded
+  }
+  ```
+
+- Requests wait 250 ms after the last keystroke and time out after eight seconds. Editing, moving or
+  leaving insert mode cancels; a stale reply is never shown. The reply is drawn while it streams,
+  so the first words appear at Pi's first token; Tab accepts what is on screen.
+- Completion is refused in scratch, read-only, binary, `.env` / `.env.*`, `.pem`
+  and `.key` buffers. Other enabled buffers send context to the provider; this is
+  not a general secret-detection guarantee.
+
+Optional overrides, set before Neovim starts:
 
 ```lua
+vim.g.pi_command = { 'pi' } -- argv list; also accepts an executable path
 vim.g.pi_completion_model = 'zai/glm-5.3-flash'
 vim.g.pi_completion_thinking = 'low'
 ```
 
-Credentials configured through Pi work normally; there is no separate OpenRouter
-key requirement for completion anymore.
-
 ### Other workflows
 
-- `<leader>tn`: new shell; `<leader>tt`: toggle this tab's managed shells.
-  `<leader>tk` kills the current terminal; `<leader>tK` kills all managed shells.
-- Ollama prompt shortcuts remain unchanged. `:OllamaServeStop` stops only a server
-  started by this Neovim instance, not an existing system service.
-- Browser Markdown preview requires Deno. Run `:Lazy build peek.nvim` to build or
-  repair preview assets; opening a preview never triggers a blocking build.
+- Shells stay outside Neovim (kitty splits, or Pi's `/kitty split|tab|window` and
+  its `kitty_open` tool). The only terminal buffer Neovim opens is LazyGit's
+  floating window (`<leader>gg`).
 - PDFs open in the terminal viewer: however a `.pdf` reaches nvim — Neo-tree
   (`<cr>`, double click), `:e`, `nvim file.pdf`, a fuzzy finder — it is shown
   with `kpdf` in a kitty overlay above the editor instead of being loaded as
@@ -132,7 +109,6 @@ key requirement for completion anymore.
   their content stays. Table rows made only of `<img>` cells render as a
   side-by-side gallery, as they do on GitHub. In Markdown buffers lint findings keep their signs and
   quickfix entry but no inline text, so the rendering stays readable.
-- Go debugging remains available; automatic Delve installation requires Go.
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
   it stays disabled on older supported editors rather than failing during startup.
 - Kitty is the primary terminal on macOS and Linux; its config lives in
@@ -156,9 +132,7 @@ stylua --check .
 Optional local checks:
 
 ```sh
-# Also test the installed Pi CLI's offline RPC handshake (no model requests).
-PI_TEST_REAL=1 nvim --headless -u NONE -l tests/run.lua
-# Exercise the real installed plugins and shell lifecycle with a fake Pi peer.
+# Exercise the real installed plugins with a Pi stand-in (no network).
 nvim --headless -u ./init.lua -l tests/integration.lua
 # Verify automatic ghost text and the actual insert-mode Tab mapping (no network).
 nvim --headless -u ./init.lua "+lua dofile('tests/completion_ui.lua')"
@@ -167,8 +141,7 @@ PI_TEST_COMPLETION=1 nvim --headless -u NONE -l tests/run.lua
 ```
 
 CI checks formatting and regressions on Neovim 0.11.5 and stable. The tests cover
-JSONL fragmentation, Unicode, response ordering, failure/timeout cleanup, drafts,
-extension dialogs, session reconnects, commit output, completion cancellation,
+completion command-line and stdin isolation, cancellation and stale-result handling,
 whitespace handling, private-buffer protection, and local plugin callbacks.
 
 ## Installation

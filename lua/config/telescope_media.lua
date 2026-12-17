@@ -15,13 +15,9 @@ local MARKS = vim.api.nvim_create_namespace 'image.nvim'
 local shown = nil -- the picture currently in the preview window
 local installed = false
 
-local function is_picture(filepath)
-  return PICTURES[(filepath:match('%.(%w+)$') or ''):lower()] == true
-end
+local function is_picture(filepath) return PICTURES[(filepath:match '%.(%w+)$' or ''):lower()] == true end
 
-local function in_kitty()
-  return vim.env.KITTY_WINDOW_ID ~= nil or (vim.env.TERM or ''):find('kitty', 1, true) ~= nil
-end
+local function in_kitty() return vim.env.KITTY_WINDOW_ID ~= nil or (vim.env.TERM or ''):find('kitty', 1, true) ~= nil end
 
 local function drop_picture()
   if shown then
@@ -48,12 +44,8 @@ function M.filetype_hook(filepath, bufnr, opts)
     return true
   end
   local win = opts and opts.winid
-  if not in_kitty() or package.loaded['image'] == nil then
-    return true
-  end
-  if not win or not vim.api.nvim_win_is_valid(win) or not vim.api.nvim_buf_is_valid(bufnr) then
-    return true
-  end
+  if not in_kitty() or package.loaded['image'] == nil then return true end
+  if not win or not vim.api.nvim_win_is_valid(win) or not vim.api.nvim_buf_is_valid(bufnr) then return true end
   -- The previewer has just filled the buffer with the file's bytes: start from
   -- an empty buffer, without the highlights and marks of the previous file.
   drop_picture()
@@ -70,9 +62,7 @@ function M.filetype_hook(filepath, bufnr, opts)
     max_width_window_percentage = 96,
     max_height_window_percentage = 94,
   })
-  if not ok or not image then
-    return true
-  end
+  if not ok or not image then return true end
   shown = image
   pcall(image.render, image)
   -- Right after the first render the picture's size in cells is not known
@@ -100,29 +90,21 @@ end
 
 --- Forget the picture as soon as its preview goes away: the terminal keeps a
 --- drawing until something deletes it, so it would stay over the editor.
-function M.forget()
-  drop_picture()
-end
+function M.forget() drop_picture() end
 
 --- Make Telescope preview a picture again every time it is selected.
 function M.setup()
-  if installed then
-    return
-  end
+  if installed then return end
   -- The tests load this config with a stand-in for Telescope.
   local ok, config = pcall(require, 'telescope.config')
-  if not ok or type(config.values) ~= 'table' or type(config.values.buffer_previewer_maker) ~= 'function' then
-    return
-  end
+  if not ok or type(config.values) ~= 'table' or type(config.values.buffer_previewer_maker) ~= 'function' then return end
   installed = true
   local maker = config.values.buffer_previewer_maker
   config.values.buffer_previewer_maker = function(filepath, bufnr, opts)
     opts = opts or {}
     -- `bufname` is Telescope's "this buffer already shows that file": true
     -- only for text, whose lines stay in the buffer.
-    if is_picture(filepath) then
-      opts.bufname = nil
-    end
+    if is_picture(filepath) then opts.bufname = nil end
     return maker(filepath, bufnr, opts)
   end
   local group = vim.api.nvim_create_augroup('telescope-media', { clear = true })
@@ -136,9 +118,7 @@ function M.setup()
   vim.api.nvim_create_autocmd({ 'WinClosed', 'BufWinLeave' }, {
     group = group,
     callback = function(args)
-      if shown and (tonumber(args.match) == shown.window or args.buf == shown.buffer) then
-        drop_picture()
-      end
+      if shown and (tonumber(args.match) == shown.window or args.buf == shown.buffer) then drop_picture() end
     end,
   })
 end

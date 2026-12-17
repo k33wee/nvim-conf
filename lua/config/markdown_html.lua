@@ -15,11 +15,8 @@ local ns = vim.api.nvim_create_namespace 'markdown_html'
 local by_buffer = {}
 local position_marks = {}
 local retries = {}
-local position_marks = {}
 
-local function prose(bufnr)
-  return vim.list_contains({ 'markdown', 'quarto', 'rmd' }, vim.bo[bufnr].filetype)
-end
+local function prose(bufnr) return vim.list_contains({ 'markdown', 'quarto', 'rmd' }, vim.bo[bufnr].filetype) end
 
 --- Cells of a table row made only of `<img>` tags (a screenshot gallery), or nil.
 ---   "| <img src=\"a.png\"> | <img src=\"b.png\"> |"  ->  { { path, col }, … }
@@ -112,7 +109,7 @@ function M.refresh(bufnr)
         -- Not `conceal`: concealed columns collapse onto one screen column and
         -- the pictures would stack. Text painted in the background colour keeps
         -- every column where it is, so each picture lands in its own cell.
-        vim.api.nvim_set_hl(0, 'MarkdownHtmlHidden', { fg = vim.fn.synIDattr(vim.fn.hlID('Normal'), 'bg#'), bg = 'none' })
+        vim.api.nvim_set_hl(0, 'MarkdownHtmlHidden', { fg = vim.fn.synIDattr(vim.fn.hlID 'Normal', 'bg#'), bg = 'none' })
         vim.api.nvim_buf_set_extmark(bufnr, ns, row, 0, { end_col = #line, hl_group = 'MarkdownHtmlHidden' })
       end
     else
@@ -139,9 +136,7 @@ function M.refresh(bufnr)
 
         -- Hide the markup. `<img>` goes only when the picture is shown instead.
         local shown = name == 'img' and #(by_buffer[bufnr] or {}) > 0
-        if name ~= 'img' or shown then
-          vim.api.nvim_buf_set_extmark(bufnr, ns, row, col, { end_col = col + #tag, conceal = '' })
-        end
+        if name ~= 'img' or shown then vim.api.nvim_buf_set_extmark(bufnr, ns, row, col, { end_col = col + #tag, conceal = '' }) end
       end
     end
   end

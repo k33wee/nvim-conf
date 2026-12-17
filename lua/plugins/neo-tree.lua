@@ -62,20 +62,6 @@ return {
     end,
 
     init = function()
-      vim.api.nvim_create_user_command('OpenWithSystemApp', function(opts) media.open(opts.args ~= '' and opts.args or nil) end, {
-        nargs = '?',
-        complete = 'file',
-        desc = 'Open a file with the system default application',
-      })
-
-      vim.keymap.set('n', '<leader>mo', media.open, { desc = '[M]edia [O]pen with system app' })
-
-      vim.api.nvim_create_user_command('PdfOpen', function(opts) media.open_pdf(opts.args ~= '' and opts.args or nil) end, {
-        nargs = '?',
-        complete = 'file',
-        desc = 'Open a PDF in the terminal viewer (kpdf in kitty; system app elsewhere)',
-      })
-
       vim.api.nvim_create_autocmd('VimEnter', {
         desc = 'Open Neo-tree when opening a directory',
         group = vim.api.nvim_create_augroup('neotree-auto-open', { clear = true }),

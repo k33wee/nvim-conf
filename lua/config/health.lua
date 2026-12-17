@@ -7,16 +7,13 @@ function M.check()
   else
     vim.health.error 'Neovim 0.11 or newer is required'
   end
-  local available, err = require('config.opencode.pi').available()
+  local available, err = require('config.pi').available()
   if available then
-    vim.health.ok 'Pi executable found (native RPC; no terminal or tmux required)'
+    vim.health.ok 'Pi executable found (inline completion)'
   else
     vim.health.warn(err, { 'Install Pi or set vim.g.pi_command to an argv list.' })
   end
   for command, feature in pairs {
-    deno = 'Markdown browser preview (:Lazy build peek.nvim after installing Deno)',
-    ollama = 'local Ollama prompts',
-    go = 'automatic Go debugger (Delve) installation',
     lazygit = 'LazyGit',
     magick = 'inline images (ImageMagick)',
   } do
@@ -34,7 +31,10 @@ function M.check()
   if vim.fn.executable 'magick' == 1 then
     local fonts = vim.tbl_filter(function(line) return line:match '^  Font:' end, vim.fn.systemlist 'magick -list font')
     if #fonts == 0 then
-      vim.health.warn('ImageMagick has no font map; images containing text (SVG) fail to load', 'Run scripts/imagemagick-fonts.sh (Homebrew build ships without fonts)')
+      vim.health.warn(
+        'ImageMagick has no font map; images containing text (SVG) fail to load',
+        'Run scripts/imagemagick-fonts.sh (Homebrew build ships without fonts)'
+      )
     else
       vim.health.ok(('ImageMagick font map present (%d fonts)'):format(#fonts))
     end

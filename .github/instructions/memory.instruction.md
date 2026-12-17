@@ -18,7 +18,7 @@ applyTo: "**"
 - Architecture patterns: Modular plugin/keymap configuration
 - Key requirements: Improve search picker UX by preserving previous query
 - Repo structure: `init.lua` is a thin entrypoint; `lua/config/*.lua` contains runtime wiring; `lua/plugins/*.lua` contains lazy.nvim plugin specs auto-imported by `lua/config/lazy.lua`
-- Repo-specific subsystem: custom OpenCode integration lives under `lua/config/opencode/`
+- Repo-specific subsystem: inline completion is `lua/config/inline.lua` (ghost text + a stateless `pi --mode rpc` child) on top of `lua/config/pi.lua` (the `pi` command line); no completion plugin
 - Verification/tooling: `stylua --check .` and `nvim --headless -u NONE -l tests/run.lua` run in CI. Optional installed-plugin integration: `nvim --headless -u ./init.lua -l tests/integration.lua`.
 
 ## Coding Patterns
@@ -80,33 +80,29 @@ applyTo: "**"
 
 ## Structure
 
-- `init.lua` is intentionally small: it sets startup-critical globals, then loads modules in this order: `config.options` -> `config.keymaps` -> `config.opencode` -> `config.terminals` -> `config.autocmds` -> `config.lazy`.
+- `init.lua` is intentionally small: it sets startup-critical globals, then loads modules in this order: `config.options` -> `config.keymaps` -> `config.markdown_html` -> `config.media` -> `config.autocmds` -> `config.lazy`.
 - `lua/config/*.lua` is the hand-written runtime wiring. `lua/plugins/*.lua` is only lazy.nvim plugin specs; they are auto-imported by `lua/config/lazy.lua` via `{ import = 'plugins' }`.
-- The custom Pi integration retains the legacy `lua/config/opencode/` import path (`init.lua`, `chat.lua`, `rpc.lua`, `commit.lua`, `pi.lua`, `util.lua`). Pi now uses JSONL RPC pipes and native Neovim buffers; the old `terminal.lua` and `external.lua` launchers were removed.
+- Pi itself runs outside Neovim. The only Pi code is `lua/config/pi.lua` (argv) and `lua/config/inline.lua`. Neovim has no terminal emulator plugin: shells go in the terminal emulator (kitty splits, Pi's `kitty_open`), and the only terminal buffer is LazyGit's floating window.
 
 ## Verification and developer commands
 
 - CI runs `stylua --check .` and the headless regression suite on Neovim 0.11.5 and stable. Style: `.stylua.toml` (2 spaces, 160 columns, `AutoPreferSingle`, `call_parentheses = "None"`).
-- Run `nvim --headless -u NONE -l tests/run.lua` (requires Python 3; no plugins/network/credentials). `PI_TEST_REAL=1` also exercises the installed Pi CLI's offline RPC handshake. Do not invent npm or make workflows.
+- Run `nvim --headless -u NONE -l tests/run.lua` (requires Python 3; no plugins/network/credentials). Do not invent npm or make workflows.
 - `:ConformInfo` is the built-in way to inspect formatter resolution.
-- If Markdown preview is broken, `peek.nvim` expects Deno and its own code explicitly tells users to run `:Lazy build peek.nvim` after installing Deno.
+- Markdown preview is `<leader>mp`: `lua/config/media.lua` shows the file with kpdf (from `~/.pi/terminal`) in a kitty split. No browser preview plugin is involved.
 
 ## Toolchain quirks
 
 - `telescope-fzf-native.nvim` only builds when `make` is executable.
 - `blink.cmp` only runs its native `cargo build --release` step when `cargo` exists.
-- `peek.nvim` builds preview assets with `deno task build:fast` inside the plugin directory.
 - Mason tool installation is driven from `lua/plugins/lsp.lua`; keep `ensure_installed` in sync with formatter/LSP changes instead of adding ad hoc setup elsewhere.
 
 ## Repo-specific behavior worth preserving
 
 - Telescope `<leader>s*` pickers intentionally preserve the previous prompt text through `with_persistent_prompt()` in `lua/plugins/telescope.lua`; avoid removing that stateful wrapper by accident.
-- Pi chat uses one RPC child per working directory, a transcript, and a multiline scratch composer. `<leader>cP` toggles the transcript; `<leader>cp` composes; visual variants include unsaved selected text. Ctrl-S sends; Escape then q cancels while preserving the draft.
-- Pi chat/commit defaults remain `openrouter/free` / `minimal`, configurable with `vim.g.pi_command`, `vim.g.pi_model`, and `vim.g.pi_thinking`. No terminal launcher or tmux dependency remains. See README for commands and RPC limitations.
-- Inline completion uses the local Minuet provider `lua/minuet/backends/pi.lua`: isolated Pi print calls with `zai/glm-5.3-flash` / `low`, no tools/resources/sessions. Pi owns credentials; do not reintroduce direct auth.json reads or a separate HTTP bridge. Override with `vim.g.pi_completion_model` / `vim.g.pi_completion_thinking` or `:SelectInlineModel`.
+- Media commands (`:MdPreview` / `<leader>mp`, `:PdfOpen`, `:OpenWithSystemApp` / `<leader>mo`) are registered by `require('config.media').setup()` in `lua/config/media.lua`.
+- Inline completion (`lua/config/inline.lua`) shows ghost text from one stateless `pi --mode rpc` child (`new_session` after every request): `zai/glm-5.3-flash` / `low`, no tools/resources/sessions. Pi owns credentials; do not reintroduce direct auth.json reads or a separate HTTP bridge. Override with `vim.g.pi_completion_model` / `vim.g.pi_completion_thinking` or `:SelectInlineModel`. Minuet is gone: do not add a completion plugin for it.
 - Completion cancellation, whitespace and private-buffer protection have dedicated tests in `tests/completion.lua`. Optional actual ghost-text/Tab test: `nvim --headless -u ./init.lua "+lua dofile('tests/completion_ui.lua')"` (not `-l`, which exits before input-loop assertions). `PI_TEST_COMPLETION=1` runs a live synthetic model request and may use provider quota.
-- Generic ToggleTerm shells are independent of Pi; toggling is tab-local and killing all affects only managed shells.
-- `<leader>cm` passes staged diff text over stdin to isolated Pi print mode (no tools, extensions, MCP or project context), retaining subject and body. It always preserves the unnamed register result if the system clipboard fails.
 - Local health checks live in `lua/config/health.lua`; upstream Mason/Blink health modules are no longer shadowed.
 
 ## Notes

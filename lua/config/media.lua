@@ -72,20 +72,22 @@ function M.open_pdf(path, placement)
   end
   -- A split is a window launched at a location (kitty has no `--type=split`).
   local launch = placement == 'split' and { '--location=vsplit' } or { '--type=overlay' }
-  local result = vim.system({
-    'kitty',
-    '@',
-    '--to',
-    vim.env.KITTY_LISTEN_ON,
-    'launch',
-    unpack(launch),
-    '--title=' .. vim.fn.fnamemodify(target, ':t'),
-    '--cwd=' .. vim.fn.fnamemodify(target, ':h'),
-    '--env',
-    'KPDF_THEME=' .. vim.o.background,
-    viewer,
-    target,
-  }, { text = true }):wait()
+  local result = vim
+    .system({
+      'kitty',
+      '@',
+      '--to',
+      vim.env.KITTY_LISTEN_ON,
+      'launch',
+      unpack(launch),
+      '--title=' .. vim.fn.fnamemodify(target, ':t'),
+      '--cwd=' .. vim.fn.fnamemodify(target, ':h'),
+      '--env',
+      'KPDF_THEME=' .. vim.o.background,
+      viewer,
+      target,
+    }, { text = true })
+    :wait()
   if result.code ~= 0 then
     vim.notify('kpdf failed: ' .. (result.stderr or ''):gsub('%s+', ' '), vim.log.levels.ERROR)
     M.open(target)
@@ -93,22 +95,18 @@ function M.open_pdf(path, placement)
 end
 
 --- Show a Markdown file with kpdf in the right half of the window.
-function M.open_markdown(path)
-  M.open_pdf(path, 'split')
-end
+function M.open_markdown(path) M.open_pdf(path, 'split') end
 
 --- The Markdown file being edited, for kitty's `super+shift+m` shortcut: the
 --- shortcut runs outside nvim, so it reads it from this file.
-local CURRENT = vim.fn.stdpath('state') .. '/kitty-markdown'
+local CURRENT = vim.fn.stdpath 'state' .. '/kitty-markdown'
 
 function M.setup_markdown()
   vim.fn.mkdir(vim.fn.fnamemodify(CURRENT, ':h'), 'p')
   local remember = function()
     local name = vim.api.nvim_buf_get_name(0)
-    local markdown = name:lower():match('%.m[d]x?$') or name:lower():match('%.markdown$') or name:lower():match('%.qmd$')
-    if markdown and vim.fn.filereadable(name) == 1 then
-      vim.fn.writefile({ name }, CURRENT)
-    end
+    local markdown = name:lower():match '%.m[d]x?$' or name:lower():match '%.markdown$' or name:lower():match '%.qmd$'
+    if markdown and vim.fn.filereadable(name) == 1 then vim.fn.writefile({ name }, CURRENT) end
   end
   vim.api.nvim_create_autocmd({ 'BufEnter', 'FocusGained' }, {
     group = vim.api.nvim_create_augroup('kitty-markdown', { clear = true }),
@@ -124,6 +122,29 @@ function M.open_neotree_node(state)
   end
 
   M.open(node:get_id())
+end
+
+function M.setup()
+  M.setup_pdf()
+  M.setup_markdown()
+  -- `<leader>mp`: the Markdown file being edited, with kpdf in half of the window.
+  vim.api.nvim_create_user_command(
+    'MdPreview',
+    function() M.open_markdown(vim.api.nvim_buf_get_name(0)) end,
+    { desc = 'Show the current Markdown file with kpdf in half of the window' }
+  )
+  vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review with kpdf in half of the window' })
+  vim.api.nvim_create_user_command('PdfOpen', function(opts) M.open_pdf(opts.args ~= '' and opts.args or nil) end, {
+    nargs = '?',
+    complete = 'file',
+    desc = 'Open a PDF in the terminal viewer (kpdf in kitty; system app elsewhere)',
+  })
+  vim.api.nvim_create_user_command('OpenWithSystemApp', function(opts) M.open(opts.args ~= '' and opts.args or nil) end, {
+    nargs = '?',
+    complete = 'file',
+    desc = 'Open a file with the system default application',
+  })
+  vim.keymap.set('n', '<leader>mo', M.open, { desc = '[M]edia [O]pen with system app' })
 end
 
 return M

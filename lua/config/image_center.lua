@@ -12,9 +12,7 @@ local installed = false
 --- The picture's size in cells, as image.nvim will draw it (kept in ratio).
 local function cells_of(image, win)
   local size = require('image.utils.term').get_size()
-  if not size or not image.image_width or not image.image_height then
-    return nil
-  end
+  if not size or not image.image_width or not image.image_height then return nil end
   local aspect = image.image_width / image.image_height
   local columns = math.min(math.floor(vim.api.nvim_win_get_width(win) * 0.94), math.ceil(image.image_width / size.cell_width))
   local rows = math.ceil(columns * size.cell_width / aspect / size.cell_height)
@@ -30,18 +28,12 @@ end
 --- known, otherwise worked out from the picture's pixels).
 function M.centre(image, columns, rows)
   local win, buf = image.window, image.buffer
-  if not win or not vim.api.nvim_win_is_valid(win) or not buf or not vim.api.nvim_buf_is_valid(buf) then
-    return
-  end
-  if vim.api.nvim_win_get_buf(win) ~= buf then
-    return
-  end
+  if not win or not vim.api.nvim_win_is_valid(win) or not buf or not vim.api.nvim_buf_is_valid(buf) then return end
+  if vim.api.nvim_win_get_buf(win) ~= buf then return end
   if not columns or not rows then
     columns, rows = cells_of(image, win)
   end
-  if not columns or not rows then
-    return
-  end
+  if not columns or not rows then return end
   local top = math.max(0, math.floor((vim.api.nvim_win_get_height(win) - rows) / 2))
   local left = math.max(0, math.floor((vim.api.nvim_win_get_width(win) - columns) / 2))
   local lines = {}
@@ -57,7 +49,7 @@ function M.centre(image, columns, rows)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = modifiable
   centred[win] = image
-  image:render({ x = left, y = top })
+  image:render { x = left, y = top }
 end
 
 -- While a window shows a picture, it has no line numbers, signs, fold column,
@@ -82,9 +74,7 @@ end
 
 local function restore_chrome(win)
   local values = saved[win]
-  if not values then
-    return
-  end
+  if not values then return end
   saved[win] = nil
   if vim.api.nvim_win_is_valid(win) then
     for name, value in pairs(values) do
@@ -94,45 +84,33 @@ local function restore_chrome(win)
 end
 
 function M.setup()
-  if installed or package.loaded['image'] == nil then
-    return
-  end
+  if installed or package.loaded['image'] == nil then return end
   installed = true
   local group = vim.api.nvim_create_augroup('image-centre', { clear = true })
   local is_picture = function(buf) return vim.bo[buf].filetype == 'image_nvim' end
   vim.api.nvim_create_autocmd('BufWinEnter', {
     group = group,
     callback = function(args)
-      if is_picture(args.buf) then
-        hide_chrome(vim.api.nvim_get_current_win(), args.buf)
-      end
+      if is_picture(args.buf) then hide_chrome(vim.api.nvim_get_current_win(), args.buf) end
     end,
   })
   vim.api.nvim_create_autocmd('BufWinLeave', {
     group = group,
     callback = function(args)
-      if is_picture(args.buf) then
-        restore_chrome(vim.api.nvim_get_current_win())
-      end
+      if is_picture(args.buf) then restore_chrome(vim.api.nvim_get_current_win()) end
     end,
   })
   local api = require 'image'
-  if type(api.hijack_buffer) ~= 'function' then
-    return
-  end
+  if type(api.hijack_buffer) ~= 'function' then return end
   local hijack = api.hijack_buffer
   api.hijack_buffer = function(path, win, buf, options)
     local image = hijack(path, win, buf, options)
-    if not image or not image.window or not vim.api.nvim_win_is_valid(image.window) then
-      return image
-    end
+    if not image or not image.window or not vim.api.nvim_win_is_valid(image.window) then return image end
     M.centre(image)
     -- The window can still change size right after the buffer is opened (the
     -- UI settles): centre again once it has.
     vim.defer_fn(function()
-      if centred[image.window] == image then
-        M.centre(image)
-      end
+      if centred[image.window] == image then M.centre(image) end
     end, 400)
     -- Right after the first render the drawn size is not known yet: it can
     -- differ from the computed one by a cell. Correct it once it is.
@@ -140,9 +118,7 @@ function M.setup()
       local drawn = image.rendered_geometry
       if drawn and drawn.width and drawn.height and centred[image.window] == image then
         local columns, rows = cells_of(image, image.window)
-        if columns and (drawn.width ~= columns or drawn.height ~= rows) then
-          M.centre(image, drawn.width, drawn.height)
-        end
+        if columns and (drawn.width ~= columns or drawn.height ~= rows) then M.centre(image, drawn.width, drawn.height) end
       end
     end, 80)
     return image
