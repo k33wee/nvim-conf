@@ -314,20 +314,73 @@ end
 
 --- Follow the cursor of the file in its buffer (the other nvim writes where
 --- it is, see `markdown_preview.sync_file`): the page scrolls to its line.
-local function watch(s)
+--- The file changed: the page from its new content, in the background; the
+--- window stays where it was (on its line of the file).
+local function refresh(s, buf)
+  local win = vim.fn.win_findbuf(buf)[1]
+  if not win then return end
+  local cols = api.nvim_win_get_width(win)
+  local lines, _, origin = require('config.markdown_preview').normalize(vim.fn.readfile(s.path), 100000, vim.fn.fnamemodify(s.path, ':h'), true)
+  vim.fn.writefile(lines, s.page)
+  vim.fn.writefile(vim.tbl_map(tostring, origin), s.dir .. '/origin.txt')
+  local top = s.followed
+  view = vim.fn.win_execute(win, 'lua return vim.fn.winsaveview()') or {}
+  s.rendering = true
+  render_async(s, cols, cell_size(), function(meta, out)
+    s.rendering = false
+    if not api.nvim_buf_is_valid(buf) or #vim.fn.win_findbuf(buf) == 0 then return end
+    for _, other in ipairs(vim.fn.win_findbuf(buf)) do
+      forget_window(s, other)
+    end
+    for _, id in pairs(s.ids) do
+      send(control { a = 'd', d = 'i', i = id } .. '\27\\')
+    end
+    s.ids, s.sent, s.png, s.out = {}, {}, {}, out
+    s.meta = meta
+    vim.bo[buf].modifiable = true
+    api.nvim_buf_set_lines(buf, 0, -1, false, meta.lines)
+    vim.bo[buf].modifiable = false
+    -- where it was: the line of the file it follows, else the same rows
+    if top then
+      go_to(buf, top)
+    elseif view and view.topline then
+      view.topline = math.min(view.topline, math.max(1, #meta.lines - 1))
+      vim.fn.win_execute(win, ('lua vim.fn.winrestview(vim.tbl_extend("force", vim.fn.winsaveview(), { topline = %d }))'):format(view.topline))
+      M.schedule_place()
+    else
+      M.schedule_place()
+    end
+  end, function(reason)
+    s.rendering = false
+    vim.notify('markdown page: mdpage could not draw the page again: ' .. tostring(reason), vim.log.levels.WARN)
+  end)
+end
+
+--- Every so often: the file changed on disk (the page again), and where the
+--- cursor of the file is (the other nvim writes it, see
+--- `markdown_preview.sync_file`): the page scrolls to its line.
+local function watch(s, buf)
   local file = require('config.markdown_preview').sync_file()
   s.timer = vim.uv.new_timer()
   s.timer:start(
     120,
     120,
     vim.schedule_wrap(function()
-      local content = vim.fn.readfile(file)
-      if #content < 2 or content[1] ~= s.path then return end
+      if s.rendering then return end
+      local stat = vim.uv.fs_stat(s.path)
+      local mtime = stat and (stat.mtime.sec * 1e9 + stat.mtime.nsec) or nil
+      if mtime and s.mtime and mtime ~= s.mtime then
+        s.mtime = mtime
+        return refresh(s, buf)
+      end
+      -- (the file is not there until the buffer writes it)
+      local ok, content = pcall(vim.fn.readfile, file)
+      if not ok or #content < 2 or content[1] ~= s.path then return end
       local lnum = tonumber(content[2])
       if lnum and lnum ~= s.followed then
         s.followed = lnum
-        for bufnr, other in pairs(state) do
-          if other == s and api.nvim_buf_is_valid(bufnr) then go_to(bufnr, lnum) end
+        for other, page in pairs(state) do
+          if page == s and api.nvim_buf_is_valid(other) then go_to(other, lnum) end
         end
       end
     end)
@@ -336,14 +389,24 @@ end
 
 local function follow(s, buf)
   if vim.g.markdown_page_follow == false then return end
-  watch(s)
+  watch(s, buf)
 end
 
 function M.open(path)
   if not mdpage() then return require('config.markdown_preview').open_text(path) end
   path = vim.fn.fnamemodify(path, ':p')
   local lines, _, origin = require('config.markdown_preview').normalize(vim.fn.readfile(path), 100000, vim.fn.fnamemodify(path, ':h'), true)
-  local s = { dir = out_dir(), page = vim.fn.tempname() .. '.md', ids = {}, sent = {}, shown = {}, path = path, followed = nil }
+  local stat = vim.uv.fs_stat(path)
+  local s = {
+    dir = out_dir(),
+    page = vim.fn.tempname() .. '.md',
+    ids = {},
+    sent = {},
+    shown = {},
+    path = path,
+    followed = nil,
+    mtime = stat and (stat.mtime.sec * 1e9 + stat.mtime.nsec) or nil,
+  }
   vim.fn.writefile(lines, s.page)
   vim.fn.writefile(vim.tbl_map(tostring, origin), s.dir .. '/origin.txt')
   local win = api.nvim_get_current_win()
