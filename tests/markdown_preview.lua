@@ -151,4 +151,10 @@ return function(test, eq)
     local media = table.concat(vim.fn.readfile 'lua/config/media.lua', '\n')
     eq(media:find("'n', '<leader>mp', '<cmd>MdPreview<cr>'", 1, true) ~= nil, true)
   end)
+
+  test('normalize(): an indented line starting with a backtick is not a code fence', function()
+    -- (the fence is three backticks; `code` in a list item is not)
+    local page = M.normalize({ '1. One:', '', '   - Send `x` first,', '     `y` after.', '', '```sh', 'a login', 'a sync', '```', '', 'After.' }, 70)
+    eq(page, { '1. One:', '- Send `x` first, `y` after.', '', '```sh', 'a login', 'a sync', '```', '', 'After.' })
+  end)
 end

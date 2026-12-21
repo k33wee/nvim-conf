@@ -95,7 +95,9 @@ local function badge(url, alt)
   return { text = message ~= '' and (label .. ' · ' .. message) or label, label = label, message = message, colour = colour }
 end
 
-local function is_fence(line) return #(line:match '^%s*`+' or '') >= 3 or #(line:match '^%s*~+' or '') >= 3 end
+--- A code fence: three or more backticks or tildes after the indentation
+--- (an indented line that starts with one backtick is not one).
+local function is_fence(line) return #(line:match '^%s*(`+)' or '') >= 3 or #(line:match '^%s*(~+)' or '') >= 3 end
 local function is_blank(line) return line:match '^%s*$' ~= nil end
 local function starts_block(line)
   return is_blank(line)
