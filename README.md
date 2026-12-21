@@ -105,7 +105,7 @@ vim.g.pi_completion_thinking = 'low'
   `kpdf FILE.md` shows it in an overlay.
 - A Markdown buffer is plain text to edit, in normal mode as in insert mode;
   its long lines wrap at words.
-- `<leader>mp` shows the file being edited as a page in the right half of the
+- `<leader>p` shows the file being edited as a page in the right half of the
   kitty window, as GitHub would show it, over an nvim buffer
   (`config/markdown_page.lua`): [mdpage](https://github.com/k33wee/mdpage)
   (Rust) lays the document out and draws it with real font sizes, tables,
@@ -124,7 +124,7 @@ vim.g.pi_completion_thinking = 'low'
   file of the runtime directory, the preview reads it). `vim.g.
   markdown_page_follow = false` turns that off. Pictures that share a line
   are side by side.
-- `<leader>mp` shows the file being edited as a page in the right half of the
+- `<leader>p` shows the file being edited as a page in the right half of the
   kitty window, as an nvim buffer: text to select and scroll like any buffer,
   no browser and no pandoc. `config/markdown_preview.lua` turns the layout
   HTML of GitHub (`<div align="center">`, `<p>`, `<img>`, `<h1
@@ -137,7 +137,7 @@ vim.g.pi_completion_thinking = 'low'
   and GIF decoded in Lua, and no logos. `vim.g.markdown_preview` picks
   another renderer: `'mdview'` (github.com/H1rla/markdown-on-kitty: the page
   as an image with real fonts, not selectable) or `'kpdf'` (a browser).
-- `<leader>mp` shows the file being edited as a page in the right half of the
+- `<leader>p` shows the file being edited as a page in the right half of the
   kitty window, with no browser and no pandoc. `vim.g.markdown_preview`
   picks how: `'native'`, `'mdview'` (the default when it is installed) or
   `'kpdf'` (the browser).

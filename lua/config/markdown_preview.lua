@@ -410,6 +410,13 @@ function M.setup()
       sync_timer:start(40, 0, vim.schedule_wrap(function() pcall(vim.fn.writefile, { vim.fn.fnamemodify(path, ':p'), tostring(lnum) }, M.sync_file()) end))
     end,
   })
+  -- the preview as wide as this window, when the terminal is resized
+  api.nvim_create_autocmd({ 'VimResized', 'WinResized' }, {
+    group = api.nvim_create_augroup('markdown-preview-width', { clear = true }),
+    callback = function()
+      if page_window() then vim.defer_fn(sync_width, 150) end
+    end,
+  })
   -- A Markdown buffer is plain text to edit: only its long lines wrap at
   -- words. The drawing (`config/markdown_view.lua`, the pictures) is for the
   -- preview only.
@@ -596,6 +603,74 @@ end
 --- (github.com/k33wee/mdpage) on top of it. `vim.g.markdown_preview` picks
 --- another: `'mdview'` (github.com/H1rla/markdown-on-kitty: the page as an
 --- image, real fonts, not selectable), `'kpdf'` (a browser).
+--- The windows of kitty, by id: `columns` and what they are.
+local function windows()
+  local file = io.popen('kitty @ --to ' .. vim.fn.shellescape(vim.env.KITTY_LISTEN_ON or '') .. ' ls 2>/dev/null')
+  if not file then return {} end
+  local text = file:read 'a'
+  file:close()
+  local ok, list = pcall(vim.json.decode, text or '')
+  if not ok or type(list) ~= 'table' then return {} end
+  local out = {}
+  for _, os_window in ipairs(list) do
+    for _, tab in ipairs(os_window.tabs or {}) do
+      for _, window in ipairs(tab.windows or {}) do
+        out[window.id] = window
+      end
+    end
+  end
+  return out
+end
+
+--- Where the preview of an editor window is: `{ editor, preview, path }`.
+local function page_window()
+  local file = io.open(M.sync_file() .. '-window', 'r')
+  if not file then return nil end
+  local text = file:read 'a'
+  file:close()
+  local editor, preview, path = text:match '^(%d+) (%d+) ([^\n]*)'
+  return editor and { editor = tonumber(editor), preview = tonumber(preview), path = path } or nil
+end
+
+--- The preview as wide as its editor window (kitty splits the width in two
+--- otherwise, and a later resize of one does not move the other).
+local function sync_width()
+  local open = page_window()
+  if not open or not vim.env.KITTY_WINDOW_ID or tonumber(vim.env.KITTY_WINDOW_ID) ~= open.editor then return end
+  local all = windows()
+  local editor, preview = all[open.editor], all[open.preview]
+  if not editor or not preview then return end
+  local target = math.floor((editor.columns + preview.columns) / 2)
+  if preview.columns == target then return end
+  vim
+    .system({
+      'kitty',
+      '@',
+      '--to',
+      vim.env.KITTY_LISTEN_ON,
+      'resize-window',
+      '--match',
+      'id:' .. open.preview,
+      '--axis',
+      'horizontal',
+      '--increment',
+      tostring(target - preview.columns),
+    }, { text = true })
+    :wait()
+end
+
+local function close_preview(open)
+  vim.system({ 'kitty', '@', '--to', vim.env.KITTY_LISTEN_ON, 'close-window', '--match', 'id:' .. open.preview }, { text = true }):wait()
+  os.remove(M.sync_file() .. '-window')
+end
+
+--- From the editor: the preview of a Markdown file in the right half of the
+--- kitty window. By default the page is an nvim buffer (`open`): text to
+--- select and scroll like any buffer, drawn by `config.markdown_view.lua`,
+--- with pictures, SVG logos and badges as `mdpage` makes them
+--- (github.com/k33wee/mdpage) on top of it. `vim.g.markdown_preview` picks
+--- another: `'mdview'` (github.com/H1rla/markdown-on-kitty: the page as an
+--- image, real fonts, not selectable), `'kpdf'` (a browser).
 function M.launch(path)
   path = vim.fn.fnamemodify(path, ':p')
   if vim.fn.filereadable(path) ~= 1 then return end
@@ -610,20 +685,76 @@ function M.launch(path)
     local dir = vim.fn.fnamemodify(path, ':h')
     local page = vim.fn.tempname() .. '.md'
     vim.fn.writefile(M.page(path), page)
-
     command = { mdview, '--safe', page }
   else
     command = { vim.v.progpath, '-c', ('lua require("config.markdown_preview").open("%s")'):format(path) }
   end
   title = vim.fn.fnamemodify(path, ':t') .. ' (preview)'
+  -- the editor's window goes to the page: its keys come back to the editor
+  local editor = vim.env.KITTY_WINDOW_ID
   local result = vim
-    .system({ 'kitty', '@', '--to', vim.env.KITTY_LISTEN_ON, 'launch', '--location=vsplit', '--title=' .. title, unpack(command) }, { text = true })
+    .system({
+      'kitty',
+      '@',
+      '--to',
+      vim.env.KITTY_LISTEN_ON,
+      'launch',
+      '--env',
+      'MARKDOWN_PAGE_EDITOR=' .. tostring(editor),
+      '--location=vsplit',
+      '--title=' .. title,
+      unpack(command),
+    }, { text = true })
     :wait()
-  if result.code ~= 0 then media.open_pdf(path, 'split') end
+  if result.code ~= 0 then return media.open_pdf(path, 'split') end
+  local preview = tonumber(vim.trim(result.stdout))
+  if vim.env.MARKDOWN_PREVIEW_DEBUG then
+    local f = io.open('/tmp/toggle.log', 'a')
+    f:write(
+      'launch code='
+        .. tostring(result.code)
+        .. ' out='
+        .. vim.inspect(result.stdout)
+        .. ' err='
+        .. vim.inspect(result.stderr)
+        .. ' editor='
+        .. tostring(editor)
+        .. ' preview='
+        .. tostring(preview)
+        .. '\n'
+    )
+    f:close()
+  end
+  if editor and preview then
+    local file = io.open(M.sync_file() .. '-window', 'w')
+    if file then
+      file:write(('%d %d %s\n'):format(tonumber(editor), preview, path))
+      file:close()
+    end
+    sync_width()
+    vim.system({ 'kitty', '@', '--to', vim.env.KITTY_LISTEN_ON, 'focus-window', '--match', 'id:' .. editor }, { text = true }):wait()
+  end
 end
 
---- The preview: the page as mdpage draws it over a buffer (the text buffer
---- alone when mdpage is not installed).
-function M.open(path) return require('config.markdown_page').open(path) end
+--- `<leader>m`: the preview of the Markdown file in the window, or closed if
+--- it is open.
+function M.toggle()
+  local open = page_window()
+  if vim.env.MARKDOWN_PREVIEW_DEBUG then
+    local f = io.open('/tmp/toggle.log', 'a')
+    f:write(
+      'toggle open='
+        .. vim.inspect(open)
+        .. ' kitty='
+        .. tostring(vim.env.KITTY_WINDOW_ID)
+        .. ' win='
+        .. vim.inspect(open and windows()[open.preview] and windows()[open.preview].columns)
+        .. '\n'
+    )
+    f:close()
+  end
+  if open and vim.env.KITTY_WINDOW_ID and tonumber(vim.env.KITTY_WINDOW_ID) == open.editor and windows()[open.preview] then return close_preview(open) end
+  M.launch(vim.api.nvim_buf_get_name(0))
+end
 
 return M

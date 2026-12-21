@@ -468,6 +468,13 @@ function M.open(path)
   vim.w[win].markdown_page = buf
   vim.keymap.set('n', 'q', '<Cmd>close<CR>', { buffer = buf, silent = true })
   vim.keymap.set('n', '<Esc>', '<Cmd>close<CR>', { buffer = buf, silent = true })
+  -- the keys of the window go back to the window of the file
+  local editor = vim.env.MARKDOWN_PAGE_EDITOR
+  if editor and vim.env.KITTY_LISTEN_ON then
+    local back = function() vim.system({ 'kitty', '@', '--to', vim.env.KITTY_LISTEN_ON, 'focus-window', '--match', 'id:' .. editor }, { text = true }) end
+    vim.keymap.set({ 'n', 'v' }, '<C-h>', back, { buffer = buf, silent = true })
+    vim.keymap.set({ 'n', 'v' }, '<C-l>', back, { buffer = buf, silent = true })
+  end
   follow(s, buf)
   vim.schedule(M.place)
   return buf

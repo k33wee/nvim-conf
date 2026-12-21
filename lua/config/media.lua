@@ -135,13 +135,12 @@ end
 function M.setup()
   M.setup_pdf()
   M.setup_markdown()
-  -- `<leader>mp`: the Markdown file being edited, with kpdf in half of the window.
-  vim.api.nvim_create_user_command(
-    'MdPreview',
-    function() M.open_markdown(vim.api.nvim_buf_get_name(0)) end,
-    { desc = 'Show the current Markdown file as a page in half of the window' }
-  )
-  vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review as a page in half of the window' })
+  -- `<leader>m`: the Markdown file being edited as a page in half of the window, or closed.
+  vim.api.nvim_create_user_command('MdPreview', function()
+    if vim.g.markdown_preview_native == false then return M.open_pdf(vim.api.nvim_buf_get_name(0), 'split') end
+    require('config.markdown_preview').toggle()
+  end, { desc = 'The current Markdown file as a page in half of the window, or closed' })
+  vim.keymap.set('n', '<leader>p', '<cmd>MdPreview<cr>', { desc = '[P]review the Markdown file in half of the window, or closed' })
   vim.api.nvim_create_user_command('PdfOpen', function(opts) M.open_pdf(opts.args ~= '' and opts.args or nil) end, {
     nargs = '?',
     complete = 'file',
