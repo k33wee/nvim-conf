@@ -266,6 +266,9 @@ local function rerender(bufnr)
   local cols = api.nvim_win_get_width(win)
   if s.meta.cols == cols then return end
   s.rendering = true
+  s.meta.cols = cols
+  -- where the window was: the new lines put it at the top
+  local top, view = s.followed, vim.fn.win_execute(win, 'lua return vim.fn.winsaveview()') or {}
   render_async(s, cols, cell_size(), function(meta, out)
     s.rendering = false
     if not api.nvim_buf_is_valid(bufnr) or #vim.fn.win_findbuf(bufnr) == 0 then return end
@@ -281,7 +284,16 @@ local function rerender(bufnr)
     vim.bo[bufnr].modifiable = true
     api.nvim_buf_set_lines(bufnr, 0, -1, false, meta.lines)
     vim.bo[bufnr].modifiable = false
-    M.schedule_place()
+    -- back where it was
+    if top then
+      go_to(bufnr, top)
+    elseif view and view.topline then
+      view.topline = math.min(view.topline, math.max(1, #meta.lines - 1))
+      vim.fn.win_execute(win, ('lua vim.fn.winrestview(vim.tbl_extend("force", vim.fn.winsaveview(), { topline = %d }))'):format(view.topline))
+      M.schedule_place()
+    else
+      M.schedule_place()
+    end
   end, function(reason)
     s.rendering = false
     vim.notify('markdown page: mdpage could not draw the page again: ' .. tostring(reason), vim.log.levels.WARN)
@@ -306,7 +318,9 @@ local function go_to(bufnr, lnum)
   if not s or not s.meta then return end
   local row = row_of(s, lnum)
   for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-    -- the row at the top, whatever the `scrolloff` of the window
+    -- the cursor goes with it (the cursor is not seen under the picture):
+    -- a window always keeps its cursor line in view
+    pcall(api.nvim_win_set_cursor, win, { row, 0 })
     vim.fn.win_execute(win, ('lua vim.fn.winrestview(vim.tbl_extend("force", vim.fn.winsaveview(), { topline = %d }))'):format(row))
   end
   M.schedule_place()
@@ -440,6 +454,7 @@ function M.open(path)
     cursorcolumn = false,
     conceallevel = 0,
     winhl = 'Normal:MdPageNormal,NormalNC:MdPageNormal',
+    scrolloff = 0,
     foldmethod = 'manual',
     colorcolumn = '',
   }
