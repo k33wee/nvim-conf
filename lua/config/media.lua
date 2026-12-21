@@ -58,7 +58,7 @@ end
 
 --- Open a file with `kpdf` (the kitty PDF and Markdown viewer): in an overlay
 --- (a PDF from neo-tree), or in a split taking half of the window (a Markdown
---- file from `<leader>mp`). Outside kitty, the system opener is used.
+--- file from `<leader>p`). Outside kitty, the system opener is used.
 function M.open_pdf(path, placement)
   local target = normalize_path(path or vim.api.nvim_buf_get_name(0))
   if not target then

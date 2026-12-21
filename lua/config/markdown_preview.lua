@@ -1,6 +1,6 @@
 local M = {}
 
--- The native Markdown preview (`<leader>mp`): a second nvim in half of the
+-- The native Markdown preview (`<leader>p`): a second nvim in half of the
 -- kitty window shows the document as a page, with nothing but the config.
 --
 -- The document is first *normalized* (`normalize`, pure): the HTML that only
