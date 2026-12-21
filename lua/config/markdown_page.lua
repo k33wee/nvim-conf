@@ -27,9 +27,15 @@ local function mdpage()
   return vim.fn.executable(path) == 1 and path or nil
 end
 
+-- (asking the terminal blocks until it answers: once is enough)
+local supported_cache
+
 local function supported()
-  local ok, yes = pcall(function() return (vim.ui.img._supported()) end)
-  return ok and yes or false
+  if supported_cache == nil then
+    local ok, yes = pcall(function() return (vim.ui.img._supported()) end)
+    supported_cache = ok and yes or false
+  end
+  return supported_cache
 end
 
 local function cell_size()
@@ -48,33 +54,35 @@ local function out_dir()
   return dir
 end
 
---- `mdpage render`: the pieces, the lines, the meta in a directory.
-local function render(s, cols, cell)
-  local result = vim
-    .system({
-      mdpage(),
-      'render',
-      s.page,
-      '--cols',
-      tostring(cols),
-      '--cell',
-      ('%dx%d'):format(cell.width, cell.height),
-      '--out',
-      s.dir .. '/page',
-      '--font',
-      vim.g.markdown_page_font or 'DejaVu Sans',
-      '--mono',
-      vim.g.markdown_page_mono or vim.g.markdown_preview_font or 'JetBrainsMono Nerd Font',
-      '--background',
-      background(),
-      '--rows-per-piece',
-      '80',
-      '--map',
-      s.dir .. '/origin.txt',
-    }, { text = true })
-    :wait()
-  if result.code ~= 0 then return nil, vim.trim(result.stderr) end
-  local meta = vim.fn.readfile(s.dir .. '/page.meta')[1] or ''
+--- What `mdpage render` is asked for: the page for so many columns.
+local function command(s, cols, cell, out)
+  return {
+    mdpage(),
+    'render',
+    s.page,
+    '--cols',
+    tostring(cols),
+    '--cell',
+    ('%dx%d'):format(cell.width, cell.height),
+    '--out',
+    out,
+    '--font',
+    vim.g.markdown_page_font or 'DejaVu Sans',
+    '--mono',
+    vim.g.markdown_page_mono or vim.g.markdown_preview_font or 'JetBrainsMono Nerd Font',
+    '--background',
+    background(),
+    '--rows-per-piece',
+    '50',
+    '--map',
+    s.dir .. '/origin.txt',
+  }
+end
+
+--- The pieces, the lines, the sources mdpage wrote with a prefix, or nil and
+--- a reason.
+local function page_of(out, cols)
+  local meta = vim.fn.readfile(out .. '.meta')[1] or ''
   local pieces, rows, total, width, cw, ch = meta:match '^(%d+) (%d+) (%d+) (%d+) (%d+) (%d+)$'
   if not pieces then return nil, 'no page' end
   return {
@@ -83,17 +91,26 @@ local function render(s, cols, cell)
     total = tonumber(total),
     width = tonumber(width),
     cell = { width = tonumber(cw), height = tonumber(ch) },
-    lines = vim.fn.readfile(s.dir .. '/page.txt'),
+    lines = vim.fn.readfile(out .. '.txt'),
     -- the line of the file every row shows
-    sources = vim.tbl_map(tonumber, vim.fn.readfile(s.dir .. '/page.map')),
+    sources = vim.tbl_map(tonumber, vim.fn.readfile(out .. '.map')),
+    cols = cols,
   }
+end
+
+--- `mdpage render`, waiting for it (the first page).
+local function render(s, cols, cell)
+  local out = s.dir .. '/page'
+  local result = vim.system(command(s, cols, cell, out), { text = true }):wait()
+  if result.code ~= 0 then return nil, vim.trim(result.stderr) end
+  return page_of(out, cols)
 end
 
 local function send(text)
   vim.api.nvim_ui_send(text)
   if vim.env.MARKDOWN_PAGE_DEBUG then
     local f = io.open('/tmp/page-debug.log', 'a')
-    f:write(text:gsub('%z', '<ESC>'):sub(1, 160) .. '\n')
+    if not text:find 'm=1;' then f:write(('%8.1f ms '):format(vim.uv.hrtime() / 1e6) .. text:gsub('%z', '<ESC>'):sub(1, 150) .. '\n') end
     f:close()
   end
 end
@@ -109,7 +126,7 @@ end
 --- A piece to the terminal, kept there as an image.
 local function transmit(s, piece)
   s.png = s.png or {}
-  local data = s.png[piece] or vim.fn.readblob(s.dir .. '/page-' .. (piece + 1) .. '.png')
+  local data = s.png[piece] or vim.fn.readblob(s.out .. '-' .. (piece + 1) .. '.png')
   s.png[piece] = data
   local encoded = vim.base64.encode(data)
   local id = s.ids[piece]
@@ -122,18 +139,19 @@ local function transmit(s, piece)
   s.sent[piece] = true
 end
 
---- A piece out of sight goes from the screen: its image with it (a placement
---- alone cannot be deleted here); it is sent again when it comes back.
+--- A piece out of sight leaves the screen without being sent again when it
+--- returns: it is kept in the terminal, shrunk to a pixel of the page's own
+--- colour in a corner of the window (a placement alone cannot be deleted).
 local function forget(s, win, piece)
   if s.shown[win] and s.shown[win][piece] then
-    send(control { a = 'd', d = 'i', i = s.ids[piece] } .. '\27\\')
+    local at = vim.fn.win_screenpos(win)
+    send(
+      ('\0277\027[?25l\027[%d;%dH'):format(at[1], at[2])
+        .. control { a = 'p', i = s.ids[piece], p = s.shown[win][piece], x = 0, y = 0, w = 1, h = 1, z = 1 }
+        .. '\27\\'
+        .. '\0278\027[?25h'
+    )
     s.shown[win][piece] = nil
-    if s.ids[piece] then
-      s.ids[piece], s.sent[piece] = nil, nil
-      for _, others in pairs(s.shown) do
-        others[piece] = nil
-      end
-    end
   end
 end
 
@@ -223,36 +241,54 @@ function M.schedule_place()
   vim.schedule(M.place)
 end
 
---- The window is not what it was: the page is drawn again for its width.
+--- The page as mdpage draws it, without waiting for it: `done(meta, out)`
+--- or `fail(reason)`.
+local function render_async(s, cols, cell, done, fail)
+  s.count = (s.count or 0) + 1
+  local out = s.dir .. '/page-' .. s.count
+  vim.system(command(s, cols, cell, out), { text = true }, function(result)
+    vim.schedule(function()
+      if result.code ~= 0 then return fail(vim.trim(result.stderr)) end
+      local meta = page_of(out, cols)
+      if not meta then return fail 'no page' end
+      done(meta, out)
+    end)
+  end)
+end
+
+--- The window is not what it was: the page is drawn again for its width, in
+--- the background; the page stays until the new one is there.
 local function rerender(bufnr)
   local s = state[bufnr]
-  if not s or s.rendering then return end
+  if not s or s.rendering or not s.meta then return end
   local win = vim.fn.win_findbuf(bufnr)[1]
   if not win then return end
   local cols = api.nvim_win_get_width(win)
-  if s.meta and s.meta.cols == cols then return end
+  if s.meta.cols == cols then return end
   s.rendering = true
-  vim.defer_fn(function()
+  render_async(s, cols, cell_size(), function(meta, out)
     s.rendering = false
     if not api.nvim_buf_is_valid(bufnr) or #vim.fn.win_findbuf(bufnr) == 0 then return end
-    local meta = render(s, cols, cell_size())
-    if not meta then return end
     -- the pieces of the page that was
-    for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-      forget_window(s, win)
+    for _, other in ipairs(vim.fn.win_findbuf(bufnr)) do
+      forget_window(s, other)
     end
-    for piece, id in pairs(s.ids) do
+    for _, id in pairs(s.ids) do
       send(control { a = 'd', d = 'i', i = id } .. '\27\\')
     end
-    s.ids, s.sent = {}, {}
+    s.ids, s.sent, s.png, s.out = {}, {}, {}, out
     s.meta = meta
     vim.bo[bufnr].modifiable = true
     api.nvim_buf_set_lines(bufnr, 0, -1, false, meta.lines)
     vim.bo[bufnr].modifiable = false
     M.schedule_place()
-  end, 150)
+  end, function(reason)
+    s.rendering = false
+    vim.notify('markdown page: mdpage could not draw the page again: ' .. tostring(reason), vim.log.levels.WARN)
+  end)
 end
 
+--- Inside the preview: the file as a page in a scratch buffer.
 --- The line of the page a line of the file is at: the first row that shows
 --- that line, or the one after the last before it.
 local function row_of(s, lnum)
@@ -277,7 +313,7 @@ local function go_to(bufnr, lnum)
 end
 
 --- Follow the cursor of the file in its buffer (the other nvim writes where
---- it is, see `markdown_preview.sync_to`): the page scrolls to its line.
+--- it is, see `markdown_preview.sync_file`): the page scrolls to its line.
 local function watch(s)
   local file = require('config.markdown_preview').sync_file()
   s.timer = vim.uv.new_timer()
@@ -303,7 +339,6 @@ local function follow(s, buf)
   watch(s)
 end
 
---- Inside the preview: the file as a page in a scratch buffer.
 function M.open(path)
   if not mdpage() then return require('config.markdown_preview').open_text(path) end
   path = vim.fn.fnamemodify(path, ':p')
@@ -319,9 +354,9 @@ function M.open(path)
     return require('config.markdown_preview').open_text(path)
   end
   s.meta = meta
+  s.out = s.dir .. '/page'
   local buf = api.nvim_create_buf(false, true)
   state[buf] = s
-  s.meta.cols = cols
   api.nvim_buf_set_lines(buf, 0, -1, false, meta.lines)
   api.nvim_buf_set_name(buf, 'page://' .. path)
   vim.bo[buf].buftype = 'nofile'
