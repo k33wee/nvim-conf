@@ -88,7 +88,7 @@ vim.g.pi_completion_thinking = 'low'
   bytes, and `q` returns to nvim. `:PdfOpen file.pdf` does the same for any
   path; outside kitty it opens with the system app. Set
   `g:pdf_open_in_terminal = 0` to keep opening PDFs as raw buffers.
-  `kpdf` ships with the kitty config in `~/.pi/terminal`.
+  `kpdf` ships with the kitty config (`k33wee/kitty-conf`, cloned at `~/.config/kitty`).
 - Images (when opening an image file; pictures inside Markdown need only the
   kitty graphics terminal) need ImageMagick. Homebrew's ImageMagick ships without a font
   map, which makes any image containing text (SVG) fail with "unable to read
@@ -128,7 +128,7 @@ vim.g.pi_completion_thinking = 'low'
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
   it stays disabled on older supported editors rather than failing during startup.
 - Kitty is the primary terminal on macOS and Linux; its config lives in
-  `~/.pi/terminal/kitty` (see that README). kitty's `scrollback_pager` is Neovim
+  `~/.config/kitty` (repo `k33wee/kitty-conf`, see that README). kitty's `scrollback_pager` is Neovim
   (`kitty/scrollback-pager.sh`, a wrapper around kitty's documented recipe), so
   `ctrl+shift+h` opens the terminal scrollback in this config and `ctrl+shift+g`
   the last command output. No plugin is involved.

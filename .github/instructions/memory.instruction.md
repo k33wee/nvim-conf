@@ -89,7 +89,7 @@ applyTo: "**"
 - CI runs `stylua --check .` and the headless regression suite on Neovim 0.11.5 and stable. Style: `.stylua.toml` (2 spaces, 160 columns, `AutoPreferSingle`, `call_parentheses = "None"`).
 - Run `nvim --headless -u NONE -l tests/run.lua` (requires Python 3; no plugins/network/credentials). Do not invent npm or make workflows.
 - `:ConformInfo` is the built-in way to inspect formatter resolution.
-- Markdown preview is `<leader>mp`: `lua/config/media.lua` shows the file with kpdf (from `~/.pi/terminal`) in a kitty split. No browser preview plugin is involved.
+- Markdown preview is `<leader>mp`: `lua/config/media.lua` shows the file with kpdf (from `~/.config/kitty`, repo `k33wee/kitty-conf`) in a kitty split. No browser preview plugin is involved.
 
 ## Toolchain quirks
 

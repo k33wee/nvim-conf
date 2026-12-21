@@ -24,7 +24,7 @@ function M.check()
     end
   end
   if vim.env.TERM == 'xterm-kitty' then
-    vim.health.ok 'Kitty terminal: scrollback opens in Neovim with ctrl+shift+h (see ~/.pi/terminal/README.md)'
+    vim.health.ok 'Kitty terminal: scrollback opens in Neovim with ctrl+shift+h (see ~/.config/kitty/README.md)'
   else
     vim.health.info 'Not running in kitty; its scrollback pager (Neovim) is not in use'
   end
