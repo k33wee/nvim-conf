@@ -21,7 +21,7 @@ local ok, failure = xpcall(function()
   for _, command in ipairs { 'CheckInlineCompletionProvider', 'MdPreview', 'PdfOpen', 'OpenWithSystemApp' } do
     assert(vim.fn.exists(':' .. command) == 2, 'Missing command: ' .. command)
   end
-  for _, key in ipairs { '<leader>p', '<leader>mo' } do
+  for _, key in ipairs { '<leader>mp', '<leader>mo' } do
     assert(vim.fn.maparg(key, 'n') ~= '', 'Missing mapping: ' .. key)
   end
 

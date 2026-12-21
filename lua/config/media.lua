@@ -58,7 +58,7 @@ end
 
 --- Open a file with `kpdf` (the kitty PDF and Markdown viewer): in an overlay
 --- (a PDF from neo-tree), or in a split taking half of the window (a Markdown
---- file from `<leader>p`). Outside kitty, the system opener is used.
+--- file from `<leader>mp`). Outside kitty, the system opener is used.
 function M.open_pdf(path, placement)
   local target = normalize_path(path or vim.api.nvim_buf_get_name(0))
   if not target then
@@ -140,7 +140,7 @@ function M.setup()
     if vim.g.markdown_preview_native == false then return M.open_pdf(vim.api.nvim_buf_get_name(0), 'split') end
     require('config.markdown_preview').toggle()
   end, { desc = 'The current Markdown file as a page in half of the window, or closed' })
-  vim.keymap.set('n', '<leader>p', '<cmd>MdPreview<cr>', { desc = '[P]review the Markdown file in half of the window, or closed' })
+  vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review in half of the window, or closed' })
   vim.api.nvim_create_user_command('PdfOpen', function(opts) M.open_pdf(opts.args ~= '' and opts.args or nil) end, {
     nargs = '?',
     complete = 'file',

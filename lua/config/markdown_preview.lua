@@ -1,6 +1,6 @@
 local M = {}
 
--- The native Markdown preview (`<leader>p`): a second nvim in half of the
+-- The native Markdown preview (`<leader>mp`): a second nvim in half of the
 -- kitty window shows the document as a page, with nothing but the config.
 --
 -- The document is first *normalized* (`normalize`, pure): the HTML that only
@@ -11,6 +11,8 @@ local M = {}
 -- rules, styles) and in which config/markdown_images.lua draws the pictures.
 
 local api = vim.api
+-- (defined below: the autocmds of setup come first in the file)
+local page_window, sync_width
 
 local function strip_tags(text)
   text = text:gsub('<br%s*/?>', ' ')
@@ -622,19 +624,33 @@ local function windows()
   return out
 end
 
---- Where the preview of an editor window is: `{ editor, preview, path }`.
-local function page_window()
+--- The preview window at the right of this editor window (live: what kitty
+--- says), else where it was written when it was opened.
+page_window = function()
+  local editor = tonumber(vim.env.KITTY_WINDOW_ID or '')
+  if editor then
+    for id, window in pairs(windows()) do
+      local left = window.neighbors and window.neighbors.left
+      if (tonumber(left) == editor) and tostring(window.title):match ' %(preview%)$' then
+        local written = io.open(M.sync_file() .. '-window', 'r')
+        local text = written and written:read 'a' or ''
+        if written then written:close() end
+        local path = text:match '^%d+ %d+ ([^\n]*)' or vim.api.nvim_buf_get_name(0)
+        return { editor = editor, preview = id, path = path }
+      end
+    end
+  end
   local file = io.open(M.sync_file() .. '-window', 'r')
   if not file then return nil end
   local text = file:read 'a'
   file:close()
-  local editor, preview, path = text:match '^(%d+) (%d+) ([^\n]*)'
-  return editor and { editor = tonumber(editor), preview = tonumber(preview), path = path } or nil
+  local from, preview, path = text:match '^(%d+) (%d+) ([^\n]*)'
+  return from and { editor = tonumber(from), preview = tonumber(preview), path = path } or nil
 end
 
 --- The preview as wide as its editor window (kitty splits the width in two
 --- otherwise, and a later resize of one does not move the other).
-local function sync_width()
+sync_width = function()
   local open = page_window()
   if not open or not vim.env.KITTY_WINDOW_ID or tonumber(vim.env.KITTY_WINDOW_ID) ~= open.editor then return end
   local all = windows()
@@ -756,5 +772,9 @@ function M.toggle()
   if open and vim.env.KITTY_WINDOW_ID and tonumber(vim.env.KITTY_WINDOW_ID) == open.editor and windows()[open.preview] then return close_preview(open) end
   M.launch(vim.api.nvim_buf_get_name(0))
 end
+
+--- The preview: the page as mdpage draws it over a buffer (the text buffer
+--- alone when mdpage is not installed).
+function M.open(path) return require('config.markdown_page').open(path) end
 
 return M

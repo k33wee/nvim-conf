@@ -97,7 +97,7 @@ vim.g.pi_completion_thinking = 'low'
 - A Markdown buffer is plain text to edit, in normal mode as in insert mode;
   its long lines wrap at words. In Markdown buffers lint findings keep their
   signs and quickfix entry but no inline text, so the text stays readable.
-- `<leader>p` (or `:MdPreview`) shows the Markdown file being edited as a page
+- `<leader>mp` (or `:MdPreview`) shows the Markdown file being edited as a page
   in the right half of the kitty window, as GitHub would show it, over an nvim
   buffer (`config/markdown_page.lua`). Pressed again it closes the page. The
   page is always as wide as the window of the file, also after a resize of the

@@ -138,4 +138,17 @@ return function(test, eq)
     table.sort(links)
     eq(links, { '![](/abs/y.png)', '![](/repo/rel/z.png)', '![](https://e/x.png)' })
   end)
+
+  test('the module keeps what the rest of the config calls', function()
+    -- (<leader>mp opens the page through `open`, launched in another nvim)
+    eq(
+      vim.tbl_map(type, { M.open, M.launch, M.toggle, M.page, M.normalize, M.setup, M.sync_file, M.badge_text, M.open_text }),
+      { 'function', 'function', 'function', 'function', 'function', 'function', 'function', 'function', 'function' }
+    )
+    local page = require 'config.markdown_page'
+    eq(vim.tbl_map(type, { page.open, page.setup, page.place }), { 'function', 'function', 'function' })
+    -- and the key is where the editor sets it
+    local media = table.concat(vim.fn.readfile 'lua/config/media.lua', '\n')
+    eq(media:find("'n', '<leader>mp', '<cmd>MdPreview<cr>'", 1, true) ~= nil, true)
+  end)
 end
