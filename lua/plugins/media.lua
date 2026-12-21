@@ -15,13 +15,10 @@ return {
         backend = backend,
         processor = 'magick_cli',
         integrations = {
-          markdown = {
-            enabled = true,
-            clear_in_insert_mode = false,
-            download_remote_images = true,
-            floating_windows = false,
-            filetypes = { 'markdown', 'quarto', 'rmd' },
-          },
+          -- Pictures inside Markdown come from config/markdown_images.lua
+          -- (kitty graphics protocol, no decoder to run); image.nvim only
+          -- opens image files.
+          markdown = { enabled = false },
           html = { enabled = false },
           css = { enabled = false },
         },

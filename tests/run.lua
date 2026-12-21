@@ -44,6 +44,9 @@ end
 
 dofile(root .. '/tests/plugins.lua')(test, eq, tempdir)
 dofile(root .. '/tests/completion.lua')(test, eq, tempdir, wait)
+dofile(root .. '/tests/markdown_view.lua')(test, eq)
+dofile(root .. '/tests/markdown_images.lua')(test, eq)
+dofile(root .. '/tests/markdown_preview.lua')(test, eq)
 
 vim.notify = original.notify
 for _, path in ipairs(temporary) do

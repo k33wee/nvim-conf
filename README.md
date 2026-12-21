@@ -89,12 +89,13 @@ vim.g.pi_completion_thinking = 'low'
   path; outside kitty it opens with the system app. Set
   `g:pdf_open_in_terminal = 0` to keep opening PDFs as raw buffers.
   `kpdf` ships with the kitty config in `~/.pi/terminal`.
-- Images (inline in Markdown and when opening an image file) need a kitty
-  graphics terminal and ImageMagick. Homebrew's ImageMagick ships without a font
+- Images (when opening an image file; pictures inside Markdown need only the
+  kitty graphics terminal) need ImageMagick. Homebrew's ImageMagick ships without a font
   map, which makes any image containing text (SVG) fail with "unable to read
   font"; run `scripts/imagemagick-fonts.sh` once after installing it.
 - `:checkhealth config` checks local integrations, including that font map.
-- Markdown is edited as text (markview styles it in the buffer). `<leader>mp` (or
+- Markdown is rendered in the buffer as you edit (`config/markdown_view.lua`;
+  see below). `<leader>mp` (or
   `:MdPreview`) splits the kitty window and shows the file with `kpdf` in the
   right half: rendered pages with rich formatting, HTML and images (pandoc +
   headless Chrome; it needs `pandoc` and Chrome), where collapsible blocks open
@@ -102,13 +103,62 @@ vim.g.pi_completion_thinking = 'low'
   `super+shift+m` (⌘⇧M on macOS) does the same from any window; without a
   Markdown file being edited, the new half gets a shell. From the shell,
   `kpdf FILE.md` shows it in an overlay.
-- Markdown is rendered in the buffer by markview (centered H1, drawn rules, inline
-  HTML). `config/markdown_html.lua` adds what neither markview nor image.nvim
-  covers: pictures referenced by `<img src=…>` tags (README logos, screenshots)
-  are shown, and block tags (`<div>`, `<details>`, `<summary>`) are hidden while
-  their content stays. Table rows made only of `<img>` cells render as a
-  side-by-side gallery, as they do on GitHub. In Markdown buffers lint findings keep their signs and
-  quickfix entry but no inline text, so the rendering stays readable.
+- A Markdown buffer is plain text to edit, in normal mode as in insert mode;
+  its long lines wrap at words.
+- `<leader>mp` shows the file being edited as a page in the right half of the
+  kitty window, as GitHub would show it, over an nvim buffer
+  (`config/markdown_page.lua`): [mdpage](https://github.com/k33wee/mdpage)
+  (Rust) lays the document out and draws it with real font sizes, tables,
+  code blocks, pictures, SVG logos and badges; the pieces of the page are
+  sent to the terminal once and follow the scroll with an offset. The buffer
+  under the picture has the same lines, so scrolling, `/` search and yank
+  work on it; the selection and the cursor are not seen under the picture.
+  `config/markdown_preview.lua` turns the layout HTML of GitHub into
+  Markdown first. Without mdpage the page is the text buffer drawn by
+  `config/markdown_view.lua`. `vim.g.markdown_preview` picks another
+  renderer: `'mdview'` (github.com/H1rla/markdown-on-kitty: an image with a
+  pager) or `'kpdf'` (a browser); `vim.g.markdown_page_font` and
+  `vim.g.markdown_page_mono` are the fonts of the page.
+  The page follows the cursor of the file: scrolling in its buffer scrolls
+  the preview (as `peek.nvim` does; the buffer says where its cursor is in a
+  file of the runtime directory, the preview reads it). `vim.g.
+  markdown_page_follow = false` turns that off. Pictures that share a line
+  are side by side.
+- `<leader>mp` shows the file being edited as a page in the right half of the
+  kitty window, as an nvim buffer: text to select and scroll like any buffer,
+  no browser and no pandoc. `config/markdown_preview.lua` turns the layout
+  HTML of GitHub (`<div align="center">`, `<p>`, `<img>`, `<h1
+  align="center">`) into Markdown, shields.io badges into text and wraps
+  paragraphs at the width of the page; `config/markdown_view.lua` draws it
+  (centred title, rules, styles, tables); `config/markdown_images.lua` puts
+  the pictures on it with `vim.ui.img` (nvim 0.13, kitty graphics protocol):
+  with [mdpage](https://github.com/k33wee/mdpage) every format, SVG logos and
+  the badges (drawn as shields.io does) on top of their text; without it PNG
+  and GIF decoded in Lua, and no logos. `vim.g.markdown_preview` picks
+  another renderer: `'mdview'` (github.com/H1rla/markdown-on-kitty: the page
+  as an image with real fonts, not selectable) or `'kpdf'` (a browser).
+- `<leader>mp` shows the file being edited as a page in the right half of the
+  kitty window, with no browser and no pandoc. `vim.g.markdown_preview`
+  picks how: `'native'`, `'mdview'` (the default when it is installed) or
+  `'kpdf'` (the browser).
+  - `'native'`: a second nvim draws the page, and the page is a buffer: text to
+    select and scroll like any other. `config/markdown_preview.lua` turns the
+    layout HTML of GitHub (`<div align="center">`, `<p>`, `<img>`, `<h1
+    align="center">`) into Markdown, badges into text and wraps paragraphs at
+    the width of the page; `config/markdown_view.lua` draws it (centred title,
+    rules, styles, tables); `config/markdown_images.lua` shows the pictures
+    with `vim.ui.img` (nvim 0.13, kitty graphics protocol), as many as fit side
+    by side. With `mdpage` (github.com/k33wee/mdpage, Rust) any picture format,
+    SVG logos included, and the badges as shields.io draws them; without it,
+    PNG and GIF are decoded in Lua and the others keep their name.
+    `vim.g.markdown_preview_font` is the font of the terminal, for the badges.
+  - `'mdview'` (github.com/H1rla/markdown-on-kitty, Python with Cairo and
+    Pango): the page as one image, text included: real font sizes, tables,
+    pictures with captions, but nothing to select. It cannot read the layout
+    HTML of GitHub either, so the same `config/markdown_preview.lua` prepares
+    the page.
+  In Markdown buffers lint findings keep their signs and quickfix entry
+  but no inline text, so the rendering stays readable.
 - The optional graphical color picker requires Neovim 0.12+ with LuaJIT;
   it stays disabled on older supported editors rather than failing during startup.
 - Kitty is the primary terminal on macOS and Linux; its config lives in

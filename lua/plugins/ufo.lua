@@ -19,13 +19,18 @@ return {
     },
     opts = {
       -- Use LSP with indent fallback, but leave scratch/terminal buffers alone.
-      provider_selector = function(_, _, buftype)
+      -- In Markdown the folds are the `<details>` blocks of the buffer, drawn
+      -- by config/markdown_view.lua; elsewhere LSP with the indent fallback.
+      provider_selector = function(_, filetype, buftype)
         if buftype ~= '' then return '' end
+        if vim.list_contains({ 'markdown', 'quarto', 'rmd' }, filetype) then return { require('config.markdown_view').ufo_folds, 'indent' } end
         return { 'lsp', 'indent' }
       end,
       -- Automatically close import/comment folds on buffer open
       close_fold_kinds_for_ft = {
         default = { 'imports', 'comment' },
+        -- `<details>` blocks without `open` (the kind comes from markdown_view)
+        markdown = { 'details' },
       },
       -- Show number of folded lines as virtual text suffix
       fold_virt_text_handler = function(virtText, lnum, endLnum, width, truncate)

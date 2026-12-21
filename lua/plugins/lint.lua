@@ -9,7 +9,7 @@ return {
         markdown = { 'markdownlint-cli2' },
       }
 
-      -- In Markdown the rendered view (markview) must stay readable: lint results
+      -- In Markdown the rendered view (config/markdown_view.lua) must stay readable: lint results
       -- remain in the quickfix and as signs, but without inline text/underline.
       -- Diagnostic config is global per namespace (buffer-local values are
       -- ignored for the linter's namespace), so it is switched on buffer entry.

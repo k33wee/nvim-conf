@@ -94,8 +94,16 @@ function M.open_pdf(path, placement)
   end
 end
 
---- Show a Markdown file with kpdf in the right half of the window.
-function M.open_markdown(path) M.open_pdf(path, 'split') end
+--- Show a Markdown file in the right half of the window: as a page drawn by
+--- nvim itself (config/markdown_preview.lua), or with kpdf when
+--- `vim.g.markdown_preview_native` is false.
+function M.open_markdown(path)
+  if vim.g.markdown_preview_native == false then
+    M.open_pdf(path, 'split')
+  else
+    require('config.markdown_preview').launch(path)
+  end
+end
 
 --- The Markdown file being edited, for kitty's `super+shift+m` shortcut: the
 --- shortcut runs outside nvim, so it reads it from this file.
@@ -131,9 +139,9 @@ function M.setup()
   vim.api.nvim_create_user_command(
     'MdPreview',
     function() M.open_markdown(vim.api.nvim_buf_get_name(0)) end,
-    { desc = 'Show the current Markdown file with kpdf in half of the window' }
+    { desc = 'Show the current Markdown file as a page in half of the window' }
   )
-  vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review with kpdf in half of the window' })
+  vim.keymap.set('n', '<leader>mp', '<cmd>MdPreview<cr>', { desc = '[M]arkdown [P]review as a page in half of the window' })
   vim.api.nvim_create_user_command('PdfOpen', function(opts) M.open_pdf(opts.args ~= '' and opts.args or nil) end, {
     nargs = '?',
     complete = 'file',
